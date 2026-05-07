@@ -1,0 +1,164 @@
+2026-04-30 22:47:38 - handlers.message_handlers - WARNING - Файл bad_words.txt не найден, создаю пустой файл
+2026-04-30 22:47:38 - asyncio - DEBUG - Using proactor: IocpProactor
+2026-04-30 22:47:38 - __main__ - INFO - Запуск бота...
+2026-04-30 22:47:38 - __main__ - INFO - API доступно. Время: 2026-04-30 22:47:38.351999
+2026-04-30 22:47:38 - dispatcher - INFO - Бот: @moderator_tomsk_bot first_name=Бот-модератор ЖКХ. Томская область id=286746364
+2026-04-30 22:47:38 - dispatcher - INFO - Зарегистрировано 20 обработчиков событий
+2026-04-30 22:48:40 - handlers.message_handlers - INFO - Бот запущен
+2026-04-30 22:48:40 - dispatcher - INFO - Обработано: router_id: 1568478414896 | bot_started | chat_id: 428593317, user_id: 144488025
+2026-04-30 22:48:46 - dispatcher - INFO - Обработано: router_id: 1568478414896 | message_created | chat_id: 428593317, user_id: 144488025
+2026-04-30 22:49:07 - __main__ - INFO - Клиентская сессия закрыта ✅
+2026-04-30 22:49:07 - __main__ - INFO - 
+👋 Остановка бота...
+2026-04-30 22:50:11 - handlers.message_handlers - INFO - Загружено 0 запрещённых слов
+2026-04-30 22:50:11 - asyncio - DEBUG - Using proactor: IocpProactor
+2026-04-30 22:50:11 - __main__ - INFO - Запуск бота...
+2026-04-30 22:50:12 - __main__ - INFO - API доступно. Время: 2026-04-30 22:50:12.082620
+2026-04-30 22:50:12 - dispatcher - INFO - Бот: @moderator_tomsk_bot first_name=Бот-модератор ЖКХ. Томская область id=286746364
+2026-04-30 22:50:12 - dispatcher - INFO - Зарегистрировано 20 обработчиков событий
+2026-04-30 22:50:19 - dispatcher - INFO - Обработано: router_id: 2680025598000 | message_created | chat_id: 428593317, user_id: 144488025
+2026-04-30 22:50:23 - dispatcher - INFO - Обработано: router_id: 2680025598000 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-04-30 22:50:36 - dispatcher - INFO - Обработано: router_id: 2680025598000 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-04-30 22:50:41 - dispatcher - INFO - Обработано: router_id: 2680025598000 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-04-30 22:50:50 - dispatcher - INFO - Обработано: router_id: 2680025598000 | message_created | chat_id: 428593317, user_id: 144488025
+2026-04-30 22:50:57 - root - WARNING - Чат 428593317 не найден, создание записи...
+2026-04-30 22:50:57 - root - INFO - Сообщение сохранено в чате 428593317
+2026-04-30 22:50:57 - dispatcher - INFO - Обработано: router_id: 2680025598000 | message_created | chat_id: 428593317, user_id: 144488025
+2026-04-30 22:53:21 - dispatcher - INFO - Обработано: router_id: 2680025598000 | message_created | chat_id: 428593317, user_id: 144488025
+2026-04-30 22:53:27 - dispatcher - INFO - Обработано: router_id: 2680025598000 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-04-30 22:53:36 - dispatcher - INFO - Обработано: router_id: 2680025598000 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-04-30 22:53:41 - handlers.message_handlers - INFO - Запуск процесса добавления пользователей в каналы...
+2026-04-30 22:53:41 - dispatcher - INFO - Обработано: router_id: 2680025598000 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-04-30 22:53:47 - dispatcher - INFO - Обработано: router_id: 2680025598000 | message_created | chat_id: 428593317, user_id: 144488025
+2026-04-30 23:00:12 - __main__ - INFO - API доступно. Время: 2026-04-30 23:00:12.754190
+2026-05-05 13:08:22 - handlers.message_handlers - INFO - Загружено 0 запрещённых слов
+2026-05-05 13:08:22 - asyncio - DEBUG - Using proactor: IocpProactor
+2026-05-05 13:08:22 - __main__ - INFO - Запуск бота...
+2026-05-05 13:08:23 - __main__ - INFO - API доступно. Время: 2026-05-05 13:08:23.077741
+2026-05-05 13:08:23 - dispatcher - INFO - Бот: @moderator_tomsk_bot first_name=Бот-модератор ЖКХ. Томская область id=286746364
+2026-05-05 13:08:23 - dispatcher - INFO - Зарегистрировано 20 обработчиков событий
+2026-05-05 13:08:23 - dispatcher - INFO - Обработано: router_id: 1753332467760 | bot_added | chat_id: -74214245620313, user_id: 144488025
+2026-05-05 13:08:23 - handlers.message_handlers - INFO - Загружено 0 запрещённых слов
+2026-05-05 13:08:23 - asyncio - DEBUG - Using proactor: IocpProactor
+2026-05-05 13:08:23 - __main__ - INFO - Запуск бота...
+2026-05-05 13:08:23 - __main__ - INFO - API доступно. Время: 2026-05-05 13:08:23.994986
+2026-05-05 13:08:24 - dispatcher - INFO - Бот: @moderator_tomsk_bot first_name=Бот-модератор ЖКХ. Томская область id=286746364
+2026-05-05 13:08:24 - dispatcher - INFO - Зарегистрировано 20 обработчиков событий
+2026-05-05 13:08:36 - dispatcher - INFO - Обработано: router_id: 1563101759536 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:08:36 - dispatcher - INFO - Обработано: router_id: 1753332467760 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:08:39 - dispatcher - INFO - Обработано: router_id: 1753332467760 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:08:39 - dispatcher - INFO - Обработано: router_id: 1563101759536 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:08:55 - dispatcher - INFO - Обработано: router_id: 1563101759536 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:08:55 - dispatcher - INFO - Обработано: router_id: 1753332467760 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:09:00 - root - INFO - Сообщение сохранено в чате 428593317
+2026-05-05 13:09:00 - root - INFO - Сообщение сохранено в чате 428593317
+2026-05-05 13:09:00 - dispatcher - INFO - Обработано: router_id: 1563101759536 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:09:00 - dispatcher - INFO - Обработано: router_id: 1753332467760 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:12:00 - dispatcher - INFO - Обработано: router_id: 1753332467760 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:12:00 - dispatcher - INFO - Обработано: router_id: 1563101759536 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:12:03 - dispatcher - INFO - Обработано: router_id: 1563101759536 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:12:03 - dispatcher - INFO - Обработано: router_id: 1753332467760 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:12:05 - dispatcher - INFO - Обработано: router_id: 1753332467760 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:12:05 - dispatcher - INFO - Обработано: router_id: 1563101759536 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:12:09 - dispatcher - INFO - Обработано: router_id: 1753332467760 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:12:09 - dispatcher - INFO - Обработано: router_id: 1563101759536 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:12:13 - root - INFO - Сообщение сохранено в чате 428593317
+2026-05-05 13:12:13 - root - INFO - Сообщение сохранено в чате 428593317
+2026-05-05 13:12:13 - dispatcher - INFO - Обработано: router_id: 1563101759536 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:12:13 - dispatcher - INFO - Обработано: router_id: 1753332467760 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:16:37 - dispatcher - INFO - Обработано: router_id: 1753332467760 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:16:37 - dispatcher - INFO - Обработано: router_id: 1563101759536 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:16:39 - dispatcher - INFO - Обработано: router_id: 1753332467760 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:16:39 - dispatcher - INFO - Обработано: router_id: 1563101759536 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:16:41 - dispatcher - INFO - Обработано: router_id: 1753332467760 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:16:41 - dispatcher - INFO - Обработано: router_id: 1563101759536 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:16:53 - dispatcher - INFO - Обработано: router_id: 1753332467760 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:16:53 - dispatcher - INFO - Обработано: router_id: 1563101759536 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:16:57 - root - INFO - Сообщение сохранено в чате 428593317
+2026-05-05 13:16:57 - root - INFO - Сообщение сохранено в чате 428593317
+2026-05-05 13:16:57 - dispatcher - INFO - Обработано: router_id: 1563101759536 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:16:57 - dispatcher - INFO - Обработано: router_id: 1753332467760 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:18:23 - __main__ - INFO - API доступно. Время: 2026-05-05 13:18:23.305847
+2026-05-05 13:18:24 - __main__ - INFO - API доступно. Время: 2026-05-05 13:18:24.175867
+2026-05-05 13:18:54 - __main__ - INFO - Клиентская сессия закрыта ✅
+2026-05-05 13:18:54 - __main__ - INFO - 
+👋 Остановка бота...
+2026-05-05 13:19:21 - handlers.message_handlers - INFO - Загружено 0 запрещённых слов
+2026-05-05 13:19:21 - asyncio - DEBUG - Using proactor: IocpProactor
+2026-05-05 13:19:21 - __main__ - INFO - Запуск бота...
+2026-05-05 13:19:21 - __main__ - INFO - API доступно. Время: 2026-05-05 13:19:21.313239
+2026-05-05 13:19:21 - dispatcher - INFO - Бот: @moderator_tomsk_bot first_name=Бот-модератор ЖКХ. Томская область id=286746364
+2026-05-05 13:19:21 - dispatcher - INFO - Зарегистрировано 20 обработчиков событий
+2026-05-05 13:19:21 - dispatcher - INFO - Проигнорировано: router_id: 2032600041856 | bot_removed | chat_id: -74214245620313, user_id: 144488025
+2026-05-05 13:19:35 - dispatcher - INFO - Обработано: router_id: 2032600041856 | bot_added | chat_id: -74214245620313, user_id: 144488025
+2026-05-05 13:19:44 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:19:46 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:19:49 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:19:49 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:20:28 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:20:32 - root - INFO - Сообщение сохранено в чате 428593317
+2026-05-05 13:20:33 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:21:05 - dispatcher - INFO - Обработано: router_id: 2032600041856 | bot_added | chat_id: -74371700906585, user_id: 144488025
+2026-05-05 13:21:42 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:21:44 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:21:51 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:21:55 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:21:59 - root - INFO - Сообщение сохранено в чате 428593317
+2026-05-05 13:22:00 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:22:13 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:22:15 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:22:16 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:22:19 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:22:24 - root - INFO - Сообщение сохранено в чате 428593317
+2026-05-05 13:22:26 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:22:35 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:22:57 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:23:01 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:23:08 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:23:13 - root - INFO - Сообщение сохранено в чате 428593317
+2026-05-05 13:23:15 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:23:51 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_created | chat_id: -74371700906585, user_id: None
+2026-05-05 13:23:57 - dispatcher - INFO - Проигнорировано: router_id: 2032600041856 | message_removed | chat_id: -74371700906585, user_id: 144488025
+2026-05-05 13:29:21 - __main__ - INFO - API доступно. Время: 2026-05-05 13:29:21.530897
+2026-05-05 13:32:57 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:33:00 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:33:26 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:33:53 - root - INFO - Собираем участников для chat_id=-74371700906585...
+2026-05-05 13:33:54 - root - INFO - Сохранено 1 новых пользователей
+2026-05-05 13:33:54 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:34:04 - dispatcher - INFO - Обработано: router_id: 2032600041856 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:35:19 - __main__ - INFO - Клиентская сессия закрыта ✅
+2026-05-05 13:35:19 - __main__ - INFO - 
+👋 Остановка бота...
+2026-05-05 13:35:20 - asyncio - ERROR - Unclosed client session
+client_session: <aiohttp.client.ClientSession object at 0x000001D9406770E0>
+2026-05-05 13:35:46 - handlers.message_handlers - INFO - Загружено 0 запрещённых слов
+2026-05-05 13:35:46 - asyncio - DEBUG - Using proactor: IocpProactor
+2026-05-05 13:35:46 - __main__ - INFO - Запуск бота...
+2026-05-05 13:35:46 - __main__ - INFO - API доступно. Время: 2026-05-05 13:35:46.459101
+2026-05-05 13:35:46 - dispatcher - INFO - Бот: @moderator_tomsk_bot first_name=Бот-модератор ЖКХ. Томская область id=286746364
+2026-05-05 13:35:46 - dispatcher - INFO - Зарегистрировано 20 обработчиков событий
+2026-05-05 13:35:58 - dispatcher - INFO - Обработано: router_id: 1915732494720 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:44:46 - __main__ - INFO - Клиентская сессия закрыта ✅
+2026-05-05 13:44:46 - __main__ - INFO - 
+👋 Остановка бота...
+2026-05-05 13:44:51 - handlers.message_handlers - INFO - Загружено 0 запрещённых слов
+2026-05-05 13:44:51 - asyncio - DEBUG - Using proactor: IocpProactor
+2026-05-05 13:44:51 - __main__ - INFO - Запуск бота...
+2026-05-05 13:44:51 - __main__ - INFO - API доступно. Время: 2026-05-05 13:44:51.991845
+2026-05-05 13:44:52 - dispatcher - INFO - Бот: @moderator_tomsk_bot first_name=Бот-модератор ЖКХ. Томская область id=286746364
+2026-05-05 13:44:52 - dispatcher - INFO - Зарегистрировано 20 обработчиков событий
+2026-05-05 13:45:22 - dispatcher - INFO - Обработано: router_id: 2277979277696 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:47:42 - dispatcher - INFO - Обработано: router_id: 2277979277696 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-05 13:51:08 - __main__ - INFO - Клиентская сессия закрыта ✅
+2026-05-05 13:51:08 - __main__ - INFO - 
+👋 Остановка бота...
+2026-05-05 13:51:35 - handlers.message_handlers - INFO - Загружено 0 запрещённых слов
+2026-05-05 13:51:35 - asyncio - DEBUG - Using proactor: IocpProactor
+2026-05-05 13:51:35 - __main__ - INFO - Запуск бота...
+2026-05-05 13:51:35 - __main__ - INFO - API доступно. Время: 2026-05-05 13:51:35.664607
+2026-05-05 13:51:35 - dispatcher - INFO - Бот: @moderator_tomsk_bot first_name=Бот-модератор ЖКХ. Томская область id=286746364
+2026-05-05 13:51:35 - dispatcher - INFO - Зарегистрировано 20 обработчиков событий
+2026-05-05 13:51:45 - __main__ - INFO - Клиентская сессия закрыта ✅
+2026-05-05 13:51:45 - __main__ - INFO - 
+👋 Остановка бота...
