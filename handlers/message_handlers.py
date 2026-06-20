@@ -1422,7 +1422,7 @@ def setup_handlers(dp: Dispatcher):
 
         Удаляет сообщения, содержащие запрещённые слова.
         """
-        # Пропускаем сообщения без текста (фото, видео и т. д.)
+        # Пропускаем сообщения без текста (фото, видео и т. д.)
         if not event.message.body or not event.message.body.text:
             return
 
@@ -1432,6 +1432,31 @@ def setup_handlers(dp: Dispatcher):
         user_id = getattr(sender, "user_id", None)
         message_id = getattr(event.message.body, "mid", None)
 
+        # === МОДЕРАЦИЯ: работает в ЛЮБОМ чате, где есть бот ===
+        if not sender_is_admin(event):
+            matched = BAD_WORDS_DETECTOR.find(text)
+            if matched:
+                user_name = getattr(sender, "first_name", None)
+                user_surname = getattr(sender, "last_name", None)
+                deleted = await delete_message_safely(event.bot, chat_id, message_id)
+                db.save_moderation_log(
+                    chat_id=chat_id,
+                    user_id=user_id,
+                    user_name=user_name,
+                    user_surname=user_surname,
+                    text=text,
+                    matched_word=matched.word,
+                    deleted=deleted,
+                )
+                if deleted:
+                    try:
+                        await event.message.answer(
+                            f"❌ Сообщение пользователя {user_name} {user_surname} удалено: содержит запрещённый контент."
+                        )
+                    except Exception as e:
+                        logger.error(f"Ошибка отправки уведомления: {e}")
+
+        # === Ниже — функции только для мониторинговых чатов (из БД) ===
         source_info = db.get_known_source_info(chat_id)
         if source_info:
             for url in extract_urls(text):
@@ -1442,7 +1467,7 @@ def setup_handlers(dp: Dispatcher):
                     title=source_info["title"],
                 )
 
-        if not source_info or not db.is_monitored_chat(chat_id):
+        if not db.is_monitored_chat(chat_id):
             return
 
         db.save_chat_activity(
@@ -1460,37 +1485,6 @@ def setup_handlers(dp: Dispatcher):
                 text=text,
                 matched_keyword=critical_match.word,
             )
-
-        if sender_is_admin(event):
-            return
-
-        matched = BAD_WORDS_DETECTOR.find(text)
-        has_bad = matched is not None
-        # Проверяем на наличие запрещённых слов
-        if has_bad:
-            user_name = getattr(sender, "first_name", None)
-            user_surname = getattr(sender, "last_name", None)
-
-            # Удаляем сообщение
-            deleted = await delete_message_safely(event.bot, chat_id, message_id)
-            db.save_moderation_log(
-                chat_id=chat_id,
-                user_id=user_id,
-                user_name=user_name,
-                user_surname=user_surname,
-                text=text,
-                matched_word=matched.word if matched else None,
-                deleted=deleted,
-            )
-
-            if deleted:
-                # Отправляем уведомление о удалении (опционально)
-                try:
-                    await event.message.answer(
-                        f"❌ Сообщение пользователя {user_name} {user_surname} удалено: содержит запрещённые контент."
-            )
-                except Exception as e:
-                    logger.error(f"Ошибка отправки уведомления: {e}")
 
 
     #Загружаем чаты в базу данных из excel файла
