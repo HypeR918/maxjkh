@@ -623,6 +623,33 @@ def setup_handlers(dp: Dispatcher):
             await add_users_to_chats(message_event)
         elif callback_data == "add_users_to_all_places":
             await add_users_to_all_places(message_event)
+        elif callback_data == "promote_bot":
+            await callback.message.delete()
+            await callback.message.answer(
+                "Назначение прав администратора:\n\n"
+                "1. Отправьте контакт бота, которому нужно дать права\n"
+                "2. Или напишите его числовой ID\n\n"
+                "Для отмены введите /cancel"
+            )
+            from handlers.promote_bot import PromoteBotState
+            await context.set_state(PromoteBotState.waiting_for_contact)
+        elif callback_data == "get_user_id":
+            await callback.message.delete()
+            await callback.message.answer(
+                "Получение ID по контакту:\n\n"
+                "Отправьте контакт пользователя, чтобы узнать его ID."
+            )
+            from handlers.promote_bot import GetUserIdState
+            await context.set_state(GetUserIdState.waiting_for_contact)
+        elif callback_data == "get_chat_members":
+            await callback.message.delete()
+            await callback.message.answer(
+                "Получение участников чата:\n\n"
+                "Введите ID чата (число).\n"
+                "Пример: -69072100234567"
+            )
+            from handlers.chat_members import GetMembersState
+            await context.set_state(GetMembersState.waiting_for_chat_id)
 
         # === СИСТЕМА ===
         elif callback_data == "menu_system":
