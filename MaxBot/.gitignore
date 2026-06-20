@@ -1,0 +1,17 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+app.log
+*.log
+
+.uv-cache/
+_restore/
+
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+database_report.xlsx
