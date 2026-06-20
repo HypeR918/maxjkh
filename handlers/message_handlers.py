@@ -1433,28 +1433,27 @@ def setup_handlers(dp: Dispatcher):
         message_id = getattr(event.message.body, "mid", None)
 
         # === МОДЕРАЦИЯ: работает в ЛЮБОМ чате, где есть бот ===
-        if not sender_is_admin(event):
-            matched = BAD_WORDS_DETECTOR.find(text)
-            if matched:
-                user_name = getattr(sender, "first_name", None)
-                user_surname = getattr(sender, "last_name", None)
-                deleted = await delete_message_safely(event.bot, chat_id, message_id)
-                db.save_moderation_log(
-                    chat_id=chat_id,
-                    user_id=user_id,
-                    user_name=user_name,
-                    user_surname=user_surname,
-                    text=text,
-                    matched_word=matched.word,
-                    deleted=deleted,
-                )
-                if deleted:
-                    try:
-                        await event.message.answer(
-                            f"❌ Сообщение пользователя {user_name} {user_surname} удалено: содержит запрещённый контент."
-                        )
-                    except Exception as e:
-                        logger.error(f"Ошибка отправки уведомления: {e}")
+        matched = BAD_WORDS_DETECTOR.find(text)
+        if matched:
+            user_name = getattr(sender, "first_name", None)
+            user_surname = getattr(sender, "last_name", None)
+            deleted = await delete_message_safely(event.bot, chat_id, message_id)
+            db.save_moderation_log(
+                chat_id=chat_id,
+                user_id=user_id,
+                user_name=user_name,
+                user_surname=user_surname,
+                text=text,
+                matched_word=matched.word,
+                deleted=deleted,
+            )
+            if deleted:
+                try:
+                    await event.message.answer(
+                        f"❌ Сообщение пользователя {user_name} {user_surname} удалено: содержит запрещённый контент."
+                    )
+                except Exception as e:
+                    logger.error(f"Ошибка отправки уведомления: {e}")
 
         # === Ниже — функции только для мониторинговых чатов (из БД) ===
         source_info = db.get_known_source_info(chat_id)
