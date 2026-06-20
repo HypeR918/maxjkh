@@ -98,6 +98,9 @@ class ComplaintForm(StatesGroup):
     all_text = State()
     all_attachments = State()
 
+class GetMembersState(StatesGroup):
+    waiting_for_chat_id = State()
+
 
 handler = colorlog.StreamHandler()
 formatter = colorlog.ColoredFormatter(
@@ -648,7 +651,6 @@ def setup_handlers(dp: Dispatcher):
                 "Введите ID чата (число).\n"
                 "Пример: -69072100234567"
             )
-            from handlers.chat_members import GetMembersState
             await context.set_state(GetMembersState.waiting_for_chat_id)
 
         # === СИСТЕМА ===
@@ -691,6 +693,41 @@ def setup_handlers(dp: Dispatcher):
             await show_diagnostics(message_event, skip_admin_check=True)
         else:
             await callback.message.answer(f"Неизвестная команда: {callback_data}")
+
+    @dp.message_created(GetMembersState.waiting_for_chat_id)
+    async def process_get_members(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        try:
+            chat_id = int(event.message.body.text.strip())
+        except ValueError:
+            await event.message.answer("ID чата должен быть числом. Попробуйте ещё раз или /cancel")
+            return
+        await context.clear()
+        await event.message.answer(f"Загружаю участников чата {chat_id}...")
+        try:
+            from services.get_members import get_chat_members
+            members = await get_chat_members(event.bot, chat_id)
+            if not members:
+                await event.message.answer(f"Не удалось получить участников чата {chat_id}.")
+                return
+            lines = [f"Участники чата {chat_id} ({len(members)} шт.):\n"]
+            for m in members[:50]:
+                name = f"{getattr(m, 'first_name', '')} {getattr(m, 'last_name', '')}".strip() or "Без имени"
+                bot_mark = " 🤖" if getattr(m, 'is_bot', False) else ""
+                lines.append(f"• `{m.user_id}` — {name}{bot_mark}")
+            if len(members) > 50:
+                lines.append(f"\n... и ещё {len(members) - 50}")
+            text = "\n".join(lines)
+            if len(text) > 4000:
+                for i in range(0, len(text), 4000):
+                    await event.message.answer(text[i:i+4000])
+            else:
+                await event.message.answer(text)
+        except Exception as e:
+            await event.message.answer(f"Ошибка: {e}")
 
     async def show_diagnostics(event: MessageCreated, skip_admin_check: bool = False):
         if not skip_admin_check and not await require_admin(event):
