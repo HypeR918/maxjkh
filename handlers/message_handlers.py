@@ -356,67 +356,27 @@ def setup_handlers(dp: Dispatcher):
     #При вводе команды /start запускаем меню
     @dp.message_created(Command('start'))
     async def show_main_menu(event: MessageCreated):
-        """
-        Отображает главное меню с кнопками при /start
-        При этом, если ID будет админа, появится меню, если иного пользователя, то ничего не произойдет
-        """
-        builder = InlineKeyboardBuilder()
-
         user_id = event.message.sender.user_id
-        if user_id in Config.ADMIN_ID_LIST:
-            builder.row(
-                CallbackButton(
-                    text="Информация по чатам и каналам",
-                    payload="chats_and_channels_load"
-                )
-            ),
-            builder.row(
-                CallbackButton(
-                    text="Загрузка списка пользователей",
-                    payload="get_users_list"
-                )
-            ),
-            builder.row(
-                CallbackButton(
-                    text="Размещение информации",
-                    payload="send_info_to_chats_and_channels"
-                )
-            ),
-            builder.row(
-                CallbackButton(
-                    text="Добавление пользователей",
-                    payload="add_users_to_chats_and_channels"
-                )
-            ),
-            builder.row(
-                CallbackButton(
-                    text="Выгрузка данных",
-                    payload="send_bd"
-                )
-            )
-            builder.row(
-                CallbackButton(
-                    text="Диагностика",
-                    payload="diagnostics"
-                )
-            )
-            builder.row(
-                CallbackButton(
-                    text="Модерация",
-                    payload="moderation_help"
-                )
-            )
+        if user_id not in Config.ADMIN_ID_LIST:
             await event.message.answer(
-            "Панель администратора.\n"
-            "Выберите действие:",
+                f"{event.message.sender.first_name}\n"
+                "Доступ к чат-боту запрещен.\n"
+                "У вас недостаточно прав!"
+            )
+            return
+
+        builder = InlineKeyboardBuilder()
+        builder.row(CallbackButton(text="📢 Рассылка", payload="menu_broadcast"))
+        builder.row(CallbackButton(text="⏰ Планировщик", payload="menu_scheduler"))
+        builder.row(CallbackButton(text="📊 Аналитика", payload="menu_analytics"))
+        builder.row(CallbackButton(text="🛡 Модерация", payload="menu_moderation"))
+        builder.row(CallbackButton(text="🔗 Публикации", payload="menu_publications"))
+        builder.row(CallbackButton(text="⚙️ Управление", payload="menu_management"))
+        builder.row(CallbackButton(text="🔧 Система", payload="menu_system"))
+        await event.message.answer(
+            "Панель администратора.\nВыберите раздел:",
             attachments=[builder.as_markup()]
         )
-        else:
-            await event.message.answer(
-            f"{event.message.sender.first_name}\n"
-            "Доступ к чат-боту запрещен.\n"
-            "У вас недостаточно прав!"
-            )
         
 
     @dp.message_callback()
@@ -424,24 +384,229 @@ def setup_handlers(dp: Dispatcher):
         callback_data = callback.callback.payload
         message_event = callback_as_message_created(callback)
 
-        if callback_data == "send_info_to_chats_and_channels":
-            await show_choice_menu(
-                callback,
-                "Выберите куда направить информацию:",
-                [
-                    ("Только в каналы", "send_info_to_channels"),
-                    ("Только в чаты МКД", "send_info_to_chats"),
-                    ("Везде", "send_info_to_all_places"),
-                ],
+        # === ГЛАВНОЕ МЕНЮ ===
+        if callback_data == "menu_broadcast":
+            builder = InlineKeyboardBuilder()
+            builder.row(CallbackButton(text="📢 В каналы", payload="send_info_to_channels"))
+            builder.row(CallbackButton(text="💬 В чаты МКД", payload="send_info_to_chats"))
+            builder.row(CallbackButton(text="🌍 Везде", payload="send_info_to_all_places"))
+            builder.row(CallbackButton(text="📍 По району", payload="menu_broadcast_area"))
+            builder.row(CallbackButton(text="🏠 По адресу", payload="menu_broadcast_address"))
+            builder.row(CallbackButton(text="📋 По списку Excel", payload="menu_broadcast_list"))
+            builder.row(CallbackButton(text="📨 Тест в чат", payload="menu_broadcast_test"))
+            builder.row(CallbackButton(text="◀️ Назад", payload="menu_back"))
+            await callback.message.delete()
+            await callback.message.answer("Рассылка сообщений:\nВыберите тип:", attachments=[builder.as_markup()])
+
+        elif callback_data == "menu_broadcast_area":
+            await callback.message.delete()
+            await callback.message.answer(
+                "Рассылка по району области:\n\n"
+                "/send_area Область | текст\n"
+                "Пример: /send_area Томская область | Важное сообщение\n\n"
+                "/send_district Область | Район | текст\n"
+                "Пример: /send_district Томская область | Центральный район | текст"
             )
-        elif callback_data == "chats_and_channels_load":
-            await get_all_chats_and_channels(message_event)
+
+        elif callback_data == "menu_broadcast_address":
+            await callback.message.delete()
+            await callback.message.answer(
+                "Рассылка по адресу:\n\n"
+                "/send_address Адрес | текст\n"
+                "Пример: /send_address ул. Ленина, 1 | Текст сообщения\n\n"
+                "/load_addresses — загрузить адреса из Excel"
+            )
+
+        elif callback_data == "menu_broadcast_list":
+            await callback.message.delete()
+            await callback.message.answer(
+                "Рассылка по списку из Excel:\n\n"
+                "/send_list текст\n\n"
+                "Файл broadcast_targets.xlsx должен быть в корне проекта\n"
+                "с колонкой chat_id."
+            )
+
+        elif callback_data == "menu_broadcast_test":
+            await callback.message.delete()
+            await callback.message.answer(
+                "Тестовая отправка:\n\n"
+                "/send_test chat_id текст\n"
+                "Пример: /send_test -74214245620313 Привет!"
+            )
+
         elif callback_data == "send_info_to_channels":
             await start_send_message_to_channels_flow(callback, context)
         elif callback_data == "send_info_to_chats":
             await start_send_message_to_chats_flow(callback, context)
         elif callback_data == "send_info_to_all_places":
             await start_send_message_all_flow(callback, context)
+
+        # === ПЛАНИРОВЩИК ===
+        elif callback_data == "menu_scheduler":
+            builder = InlineKeyboardBuilder()
+            builder.row(CallbackButton(text="📅 Создать отложенный пост", payload="menu_schedule_create"))
+            builder.row(CallbackButton(text="📋 Список отложенных", payload="menu_schedule_list"))
+            builder.row(CallbackButton(text="❌ Отменить пост", payload="menu_schedule_cancel"))
+            builder.row(CallbackButton(text="◀️ Назад", payload="menu_back"))
+            await callback.message.delete()
+            await callback.message.answer("Планировщик публикаций:\nВыберите действие:", attachments=[builder.as_markup()])
+
+        elif callback_data == "menu_schedule_create":
+            await callback.message.delete()
+            await callback.message.answer(
+                "Создание отложенной публикации:\n\n"
+                "/schedule_post target yyyy-mm-dd hh:mm текст\n\n"
+                "Цели:\n"
+                "• chats — чаты МКД\n"
+                "• channels — каналы\n"
+                "• all — всё\n"
+                "• area:Район — по району\n\n"
+                "Примеры:\n"
+                "/schedule_post chats 2026-06-25 09:00 Доброе утро!\n"
+                "/schedule_post area:Центральный 2026-06-25 12:00 Важное сообщение"
+            )
+
+        elif callback_data == "menu_schedule_list":
+            await scheduled_posts_command(message_event)
+
+        elif callback_data == "menu_schedule_cancel":
+            await callback.message.delete()
+            await callback.message.answer(
+                "Отмена отложенной публикации:\n\n"
+                "/cancel_scheduled_post id\n"
+                "Пример: /cancel_scheduled_post 123"
+            )
+
+        # === АНАЛИТИКА ===
+        elif callback_data == "menu_analytics":
+            builder = InlineKeyboardBuilder()
+            builder.row(CallbackButton(text="📈 Рейтинг активности", payload="menu_analytics_activity"))
+            builder.row(CallbackButton(text="🚨 Критические ситуации", payload="menu_analytics_critical"))
+            builder.row(CallbackButton(text="◀️ Назад", payload="menu_back"))
+            await callback.message.delete()
+            await callback.message.answer("Аналитика:\nВыберите раздел:", attachments=[builder.as_markup()])
+
+        elif callback_data == "menu_analytics_activity":
+            await callback.message.delete()
+            await callback.message.answer(
+                "Рейтинг активности чатов:\n\n"
+                "/activity_rating day — за сутки\n"
+                "/activity_rating week — за неделю\n"
+                "/activity_rating month — за месяц\n"
+                "/activity_rating quarter — за квартал\n"
+                "/activity_rating year — за год"
+            )
+
+        elif callback_data == "menu_analytics_critical":
+            builder = InlineKeyboardBuilder()
+            builder.row(CallbackButton(text="📊 Отчёт", payload="menu_critical_report"))
+            builder.row(CallbackButton(text="🔑 Управление ключевыми словами", payload="menu_critical_keywords"))
+            builder.row(CallbackButton(text="◀️ Назад", payload="menu_analytics"))
+            await callback.message.delete()
+            await callback.message.answer("Анализ критических ситуаций:", attachments=[builder.as_markup()])
+
+        elif callback_data == "menu_critical_report":
+            await callback.message.delete()
+            await callback.message.answer(
+                "Отчёт по критическим ситуациям:\n\n"
+                "/critical_summary day — за сутки\n"
+                "/critical_summary week — за неделю\n"
+                "/critical_summary month — за месяц\n"
+                "/critical_summary quarter — за квартал\n"
+                "/critical_summary year — за год"
+            )
+
+        elif callback_data == "menu_critical_keywords":
+            builder = InlineKeyboardBuilder()
+            builder.row(CallbackButton(text="📋 Список слов", payload="menu_critical_list"))
+            builder.row(CallbackButton(text="➕ Добавить слово", payload="menu_critical_add"))
+            builder.row(CallbackButton(text="➖ Удалить слово", payload="menu_critical_remove"))
+            builder.row(CallbackButton(text="🔄 Перечитать файл", payload="menu_critical_reload"))
+            builder.row(CallbackButton(text="◀️ Назад", payload="menu_analytics_critical"))
+            await callback.message.delete()
+            await callback.message.answer("Управление ключевыми словами:", attachments=[builder.as_markup()])
+
+        elif callback_data == "menu_critical_list":
+            await critical_keywords_command(message_event)
+        elif callback_data == "menu_critical_add":
+            await callback.message.delete()
+            await callback.message.answer("/critical_add слово\nПример: /critical_add течет")
+        elif callback_data == "menu_critical_remove":
+            await callback.message.delete()
+            await callback.message.answer("/critical_remove слово\nПример: /critical_remove течет")
+        elif callback_data == "menu_critical_reload":
+            await critical_reload_command(message_event)
+
+        # === МОДЕРАЦИЯ ===
+        elif callback_data == "menu_moderation":
+            builder = InlineKeyboardBuilder()
+            builder.row(CallbackButton(text="📝 Журнал удалений", payload="menu_mod_logs"))
+            builder.row(CallbackButton(text="🔤 Управление запрещёнными словами", payload="menu_mod_badwords"))
+            builder.row(CallbackButton(text="◀️ Назад", payload="menu_back"))
+            await callback.message.delete()
+            await callback.message.answer("Модерация:", attachments=[builder.as_markup()])
+
+        elif callback_data == "menu_mod_logs":
+            await moderation_logs_command(message_event)
+
+        elif callback_data == "menu_mod_badwords":
+            builder = InlineKeyboardBuilder()
+            builder.row(CallbackButton(text="📊 Сколько слов загружено", payload="menu_badwords_count"))
+            builder.row(CallbackButton(text="➕ Добавить слово", payload="menu_badwords_add"))
+            builder.row(CallbackButton(text="➖ Удалить слово", payload="menu_badwords_remove"))
+            builder.row(CallbackButton(text="🔄 Перечитать файл", payload="menu_badwords_reload"))
+            builder.row(CallbackButton(text="🔍 Проверить текст", payload="menu_badwords_test"))
+            builder.row(CallbackButton(text="◀️ Назад", payload="menu_moderation"))
+            await callback.message.delete()
+            await callback.message.answer("Управление запрещёнными словами:", attachments=[builder.as_markup()])
+
+        elif callback_data == "menu_badwords_count":
+            await badwords_count_command(message_event)
+        elif callback_data == "menu_badwords_add":
+            await callback.message.delete()
+            await callback.message.answer("/badwords_add слово\nПример: /badwords_add матюк")
+        elif callback_data == "menu_badwords_remove":
+            await callback.message.delete()
+            await callback.message.answer("/badwords_remove слово\nПример: /badwords_remove матюк")
+        elif callback_data == "menu_badwords_reload":
+            await badwords_reload_command(message_event)
+        elif callback_data == "menu_badwords_test":
+            await callback.message.delete()
+            await callback.message.answer("/badwords_test текст\nПример: /badwords_test проверка")
+
+        # === ПУБЛИКАЦИИ ===
+        elif callback_data == "menu_publications":
+            builder = InlineKeyboardBuilder()
+            builder.row(CallbackButton(text="➕ Добавить ссылку", payload="menu_pub_add"))
+            builder.row(CallbackButton(text="📋 Список ссылок", payload="menu_pub_list"))
+            builder.row(CallbackButton(text="◀️ Назад", payload="menu_back"))
+            await callback.message.delete()
+            await callback.message.answer("Ссылки на публикации UK/RSO:", attachments=[builder.as_markup()])
+
+        elif callback_data == "menu_pub_add":
+            await callback.message.delete()
+            await callback.message.answer(
+                "/publication_add uk|rso ссылка [название]\n\n"
+                "Примеры:\n"
+                "/publication_add uk https://example.com/news Новость УК\n"
+                "/publication_add rso https://example.com/doc Документ РСО"
+            )
+        elif callback_data == "menu_pub_list":
+            await publication_links_command(message_event)
+
+        # === УПРАВЛЕНИЕ ===
+        elif callback_data == "menu_management":
+            builder = InlineKeyboardBuilder()
+            builder.row(CallbackButton(text="📊 Информация по чатам", payload="chats_and_channels_load"))
+            builder.row(CallbackButton(text="👥 Загрузка пользователей", payload="get_users_list"))
+            builder.row(CallbackButton(text="➕ Добавление пользователей", payload="add_users_to_chats_and_channels"))
+            builder.row(CallbackButton(text="👑 Назначить админом", payload="promote_bot"))
+            builder.row(CallbackButton(text="🆔 ID по контакту", payload="get_user_id"))
+            builder.row(CallbackButton(text="📋 Участники чата", payload="get_chat_members"))
+            builder.row(CallbackButton(text="◀️ Назад", payload="menu_back"))
+            await callback.message.delete()
+            await callback.message.answer("Управление чатами и пользователями:", attachments=[builder.as_markup()])
+
         elif callback_data == "add_users_to_chats_and_channels":
             await show_choice_menu(
                 callback,
@@ -452,48 +617,51 @@ def setup_handlers(dp: Dispatcher):
                     ("Везде", "add_users_to_all_places"),
                 ],
             )
-        elif callback_data == "get_users_list":
-            await get_users_list_to_bd(message_event)
         elif callback_data == "add_users_to_channels":
             await add_users_to_channels(message_event)
         elif callback_data == "add_users_to_chats":
             await add_users_to_chats(message_event)
         elif callback_data == "add_users_to_all_places":
             await add_users_to_all_places(message_event)
+
+        # === СИСТЕМА ===
+        elif callback_data == "menu_system":
+            builder = InlineKeyboardBuilder()
+            builder.row(CallbackButton(text="🔍 Диагностика", payload="diagnostics"))
+            builder.row(CallbackButton(text="🔧 Проверка доступа бота", payload="bot_access_report_cmd"))
+            builder.row(CallbackButton(text="📁 Загрузка чатов из Excel", payload="load_chats_in_excel"))
+            builder.row(CallbackButton(text="📁 Загрузка адресов из Excel", payload="load_addresses_cmd"))
+            builder.row(CallbackButton(text="📤 Выгрузка данных в Excel", payload="send_bd"))
+            builder.row(CallbackButton(text="◀️ Назад", payload="menu_back"))
+            await callback.message.delete()
+            await callback.message.answer("Система:", attachments=[builder.as_markup()])
+
+        elif callback_data == "bot_access_report_cmd":
+            await bot_access_report_command(message_event)
+        elif callback_data == "load_addresses_cmd":
+            await load_addresses(message_event)
+
+        # === ОБЩИЕ КНОПКИ ===
+        elif callback_data == "menu_back":
+            builder = InlineKeyboardBuilder()
+            builder.row(CallbackButton(text="📢 Рассылка", payload="menu_broadcast"))
+            builder.row(CallbackButton(text="⏰ Планировщик", payload="menu_scheduler"))
+            builder.row(CallbackButton(text="📊 Аналитика", payload="menu_analytics"))
+            builder.row(CallbackButton(text="🛡 Модерация", payload="menu_moderation"))
+            builder.row(CallbackButton(text="🔗 Публикации", payload="menu_publications"))
+            builder.row(CallbackButton(text="⚙️ Управление", payload="menu_management"))
+            builder.row(CallbackButton(text="🔧 Система", payload="menu_system"))
+            await callback.message.delete()
+            await callback.message.answer("Панель администратора.\nВыберите раздел:", attachments=[builder.as_markup()])
+
+        elif callback_data == "chats_and_channels_load":
+            await get_all_chats_and_channels(message_event)
+        elif callback_data == "get_users_list":
+            await get_users_list_to_bd(message_event)
         elif callback_data == "send_bd":
-            await send_bd_to_email(message_event) 
+            await send_bd_to_email(message_event)
         elif callback_data == "diagnostics":
             await show_diagnostics(message_event, skip_admin_check=True)
-        elif callback_data == "moderation_help":
-            await callback.message.answer(
-                "Модерация:\n"
-                "/badwords_count - сколько слов загружено\n"
-                "/badwords_add слово - добавить слово\n"
-                "/badwords_remove слово - удалить слово\n"
-                "/badwords_reload - перечитать файл\n"
-                "/badwords_test текст - проверить текст\n"
-                "/moderation_logs - последние удаления\n"
-                "/activity_rating day|week|month|quarter|year - рейтинг активности\n"
-                "/critical_summary day|week|month|quarter|year - критические ситуации\n"
-                "/critical_keywords - список критических слов\n"
-                "/critical_add слово - добавить критическое слово\n"
-                "/critical_remove слово - удалить критическое слово\n"
-                "/critical_reload - перечитать критические слова\n"
-                "/publication_add uk|rso ссылка [название] - добавить ссылку\n"
-                "/publication_links day|week|month|quarter|year - ссылки публикаций\n"
-                "/load_addresses - загрузить адреса чатов\n"
-                "/send_area область | текст - рассылка по области\n"
-                "/send_district область | район | текст - рассылка по району\n"
-                "/send_address адрес | текст - рассылка по адресу\n"
-                "/send_list текст - рассылка по broadcast_targets.xlsx\n"
-                "/schedule_post target yyyy-mm-dd hh:mm текст - отложенная публикация\n"
-                "/scheduled_posts - последние отложенные публикации\n"
-                "/cancel_scheduled_post id - отменить публикацию\n"
-                "/bot_access_report - проверка добавления бота и админки\n"
-                "/check_chat chat_id - проверить чат\n"
-                "/send_test chat_id текст - тест в один чат\n"
-                "/diagnostics - диагностика системы"
-            )
         else:
             await callback.message.answer(f"Неизвестная команда: {callback_data}")
 
