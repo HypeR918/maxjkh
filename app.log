@@ -162,3 +162,94 @@ client_session: <aiohttp.client.ClientSession object at 0x000001D9406770E0>
 2026-05-05 13:51:45 - __main__ - INFO - Клиентская сессия закрыта ✅
 2026-05-05 13:51:45 - __main__ - INFO - 
 👋 Остановка бота...
+2026-05-07 14:43:19 - handlers.message_handlers - INFO - Загружено 873 запрещённых слов
+2026-05-07 14:43:19 - asyncio - DEBUG - Using proactor: IocpProactor
+2026-05-07 14:43:19 - __main__ - INFO - Запуск бота...
+2026-05-07 14:43:19 - __main__ - INFO - API доступно. Время: 2026-05-07 14:43:19.782645
+2026-05-07 14:43:19 - dispatcher - INFO - Бот: @moderator_tomsk_bot first_name=Бот-модератор ЖКХ. Томская область id=286746364
+2026-05-07 14:43:19 - dispatcher - INFO - Зарегистрировано 30 обработчиков событий
+2026-05-07 14:44:03 - dispatcher - ERROR - Общая ошибка при обработке событий: MaxApiError(code=404, raw={'code': 'chat.not.found', 'message': 'Chat -74214245620313 not found'})
+2026-05-07 14:44:05 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:05 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:05 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:05 - root - WARNING - Чат 428593317 не найден, создание записи...
+2026-05-07 14:44:05 - root - INFO - Сообщение сохранено в чате 428593317
+2026-05-07 14:44:05 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:06 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:06 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:06 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:06 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:06 - root - INFO - Сообщение сохранено в чате 428593317
+2026-05-07 14:44:06 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:07 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:07 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:08 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:08 - dispatcher - ERROR - Общая ошибка при обработке событий: MaxApiError(code=404, raw={'code': 'chat.not.found', 'message': 'Chat -74214245620313 not found'})
+2026-05-07 14:44:09 - dispatcher - ERROR - Общая ошибка при обработке событий: MaxApiError(code=404, raw={'code': 'chat.not.found', 'message': 'Chat -74371700906585 not found'})
+2026-05-07 14:44:10 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:10 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:11 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:11 - root - INFO - Не найдено участников для сохранения
+2026-05-07 14:44:11 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:15 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:19 - bot - INFO - Ошибка при отправке загруженного медиа, попытка 1, жду 2.0 секунды
+2026-05-07 14:44:22 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:26 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:26 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:27 - dispatcher - ERROR - Общая ошибка при обработке событий: MaxApiError(code=404, raw={'code': 'chat.not.found', 'message': 'Chat -74214245620313 not found'})
+2026-05-07 14:44:27 - dispatcher - ERROR - Общая ошибка при обработке событий: MaxApiError(code=404, raw={'code': 'chat.not.found', 'message': 'Chat -74373539191385 not found'})
+2026-05-07 14:44:28 - dispatcher - ERROR - Общая ошибка при обработке событий: MaxApiError(code=404, raw={'code': 'chat.not.found', 'message': 'Chat -74373539191385 not found'})
+2026-05-07 14:44:28 - dispatcher - ERROR - Общая ошибка при обработке событий: MaxApiError(code=404, raw={'code': 'chat.not.found', 'message': 'Chat -74371700906585 not found'})
+2026-05-07 14:44:29 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:29 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:30 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:30 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:30 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:31 - handlers.message_handlers - INFO - Бот удалён из канала -74371700906585. БД обновлена: False
+2026-05-07 14:44:31 - dispatcher - INFO - Обработано: router_id: 1768228556144 | bot_removed | chat_id: -74371700906585, user_id: 144488025
+2026-05-07 14:44:31 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:31 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:32 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:44:32 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:46:24 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:46:25 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:46:25 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:46:25 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:46:25 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:46:25 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:46:35 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:46:40 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:46:52 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_created | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:47:03 - dispatcher - INFO - Обработано: router_id: 1768228556144 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-05-07 14:53:20 - __main__ - INFO - API доступно. Время: 2026-05-07 14:53:20.015408
+2026-05-07 15:03:20 - __main__ - INFO - API доступно. Время: 2026-05-07 15:03:20.240074
+2026-05-07 15:13:20 - __main__ - INFO - API доступно. Время: 2026-05-07 15:13:20.467412
+2026-06-07 15:26:03 - asyncio - DEBUG - Using proactor: IocpProactor
+2026-06-07 15:26:03 - __main__ - INFO - Запуск бота...
+2026-06-07 15:26:03 - __main__ - INFO - API доступно. Время: 2026-06-07 15:26:03.512876
+2026-06-07 15:26:03 - dispatcher - INFO - Бот: @moderator_tomsk_bot first_name=Бот-модератор ЖКХ. Томская область id=286746364
+2026-06-07 15:26:03 - dispatcher - INFO - Зарегистрировано 44 обработчиков событий
+2026-06-07 15:26:19 - dispatcher - INFO - Обработано: router_id: 3018271090608 | message_created | chat_id: 428593317, user_id: 144488025
+2026-06-07 15:26:28 - dispatcher - INFO - Обработано: router_id: 3018271090608 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-06-07 15:33:40 - asyncio - DEBUG - Using proactor: IocpProactor
+2026-06-07 15:33:40 - __main__ - INFO - Запуск бота...
+2026-06-07 15:33:40 - __main__ - INFO - API доступно. Время: 2026-06-07 15:33:40.787308
+2026-06-07 15:33:40 - dispatcher - INFO - Бот: @moderator_tomsk_bot first_name=Бот-модератор ЖКХ. Томская область id=286746364
+2026-06-07 15:33:40 - dispatcher - INFO - Зарегистрировано 44 обработчиков событий
+2026-06-07 15:33:45 - __main__ - INFO - Клиентская сессия закрыта
+2026-06-07 15:33:45 - __main__ - INFO - 
+Остановка бота...
+2026-06-07 15:34:41 - asyncio - DEBUG - Using proactor: IocpProactor
+2026-06-07 15:34:41 - __main__ - INFO - Запуск бота...
+2026-06-07 15:34:41 - __main__ - INFO - API доступно. Время: 2026-06-07 15:34:41.380169
+2026-06-07 15:34:41 - dispatcher - INFO - Бот: @moderator_tomsk_bot first_name=Бот-модератор ЖКХ. Томская область id=286746364
+2026-06-07 15:34:41 - dispatcher - INFO - Зарегистрировано 44 обработчиков событий
+2026-06-07 15:34:47 - dispatcher - INFO - Обработано: router_id: 2493735396288 | message_created | chat_id: 428593317, user_id: 144488025
+2026-06-07 15:34:59 - dispatcher - INFO - Обработано: router_id: 2493735396288 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-06-07 15:35:05 - dispatcher - INFO - Обработано: router_id: 2493735396288 | message_created | chat_id: 428593317, user_id: 144488025
+2026-06-07 15:35:09 - dispatcher - INFO - Обработано: router_id: 2493735396288 | message_created | chat_id: 428593317, user_id: 144488025
+2026-06-07 15:35:26 - dispatcher - INFO - Обработано: router_id: 2493735396288 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-06-07 15:35:29 - dispatcher - INFO - Обработано: router_id: 2493735396288 | message_callback | chat_id: 428593317, user_id: 144488025
+2026-06-07 15:35:37 - __main__ - INFO - Клиентская сессия закрыта
+2026-06-07 15:35:37 - __main__ - INFO - 
+Остановка бота...
