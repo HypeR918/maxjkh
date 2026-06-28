@@ -17,7 +17,7 @@ from maxapi.types import (
 )
 from maxapi.utils.inline_keyboard import InlineKeyboardBuilder
 from config import Config
-from services.bad_words import BadWordsDetector, load_bad_words, save_bad_words
+from services.bad_words import BadWordsDetector, load_bad_words, save_bad_words, HAS_MORPH
 from services.bot_access import audit_bot_access
 from services.get_members import is_admin, save_chat_members_in_channels
 from services.export_and_send import export_and_send
@@ -30,6 +30,7 @@ from services.flows import (
     start_broadcast_draft,
 )
 from services.scheduler import parse_schedule_command
+from handlers.promote_bot import setup_promote_bot_handlers
 
 from datetime import datetime, timedelta
 import time
@@ -100,6 +101,59 @@ class ComplaintForm(StatesGroup):
 
 class GetMembersState(StatesGroup):
     waiting_for_chat_id = State()
+
+class BroadcastAreaState(StatesGroup):
+    waiting_for_area = State()
+
+class BroadcastDistrictState(StatesGroup):
+    waiting_for_district = State()
+    waiting_for_text = State()
+
+class BroadcastAddressState(StatesGroup):
+    waiting_for_address = State()
+    waiting_for_text = State()
+
+class BroadcastListState(StatesGroup):
+    waiting_for_text = State()
+
+class BroadcastExcelState(StatesGroup):
+    waiting_for_filename = State()
+    waiting_for_text = State()
+
+class BroadcastTestState(StatesGroup):
+    waiting_for_chat_id = State()
+    waiting_for_text = State()
+
+class ScheduleAreaState(StatesGroup):
+    waiting_for_area = State()
+    waiting_for_datetime = State()
+    waiting_for_text = State()
+
+class ScheduleState(StatesGroup):
+    waiting_for_datetime = State()
+    waiting_for_text = State()
+
+class CancelScheduleState(StatesGroup):
+    waiting_for_id = State()
+
+class CriticalAddState(StatesGroup):
+    waiting_for_word = State()
+
+class CriticalRemoveState(StatesGroup):
+    waiting_for_word = State()
+
+class BadWordsAddState(StatesGroup):
+    waiting_for_word = State()
+
+class BadWordsRemoveState(StatesGroup):
+    waiting_for_word = State()
+
+class BadWordsTestState(StatesGroup):
+    waiting_for_text = State()
+
+class PublicationAddState(StatesGroup):
+    waiting_for_url = State()
+    waiting_for_title = State()
 
 
 handler = colorlog.StreamHandler()
@@ -283,6 +337,55 @@ async def show_choice_menu(
     await callback.message.answer(text, attachments=[builder.as_markup()])
 
 
+async def activity_rating_command_with_period(event: MessageCreated, period: str):
+    if not await require_admin(event):
+        return
+    try:
+        since, period_label = parse_report_period(period)
+    except ValueError:
+        await event.message.answer("Ошибка периода.")
+        return
+    rows = db.get_activity_rating(since=since, limit=10)
+    if not rows:
+        await event.message.answer("За выбранный период активности не найдено.")
+        return
+    total_messages = db.count_activity_messages(since=since)
+    lines = [
+        f"Рейтинг активности за {period_label}:",
+        f"Всего сообщений: {total_messages}",
+    ]
+    for index, row in enumerate(rows, start=1):
+        title = row["title"] or "Без названия"
+        lines.append(f"{index}. {title} ({row['chat_id']}): {row['messages_count']} сообщений")
+    await event.message.answer("\n".join(lines))
+
+
+async def critical_summary_command_with_period(event: MessageCreated, period: str):
+    if not await require_admin(event):
+        return
+    try:
+        since, period_label = parse_report_period(period)
+    except ValueError:
+        await event.message.answer("Ошибка периода.")
+        return
+    rows = db.get_critical_summary(since=since, limit=10)
+    if not rows:
+        await event.message.answer("За выбранный период критических ситуаций не найдено.")
+        return
+    lines = [f"Критические ситуации за {period_label}:"]
+    for index, row in enumerate(rows, start=1):
+        title = row["title"] or "Без названия"
+        lines.append(f"{index}. {title} ({row['chat_id']}), {row['matched_keyword']}: {row['events_count']}")
+    recent = db.get_recent_critical_events(since=since, limit=5)
+    if recent:
+        lines.append("\nПоследние события:")
+        for item in recent:
+            title = item["title"] or "Без названия"
+            text_preview = (item["text"] or "").replace("\n", " ")[:120]
+            lines.append(f"- {item['created_at']} | {title} | {item['matched_keyword']} | {text_preview}")
+    await event.message.answer("\n".join(lines))
+
+
 async def require_admin(event: MessageCreated) -> bool:
     sender = getattr(event.message, "sender", None)
     user_id = getattr(sender, "user_id", None)
@@ -395,47 +498,43 @@ def setup_handlers(dp: Dispatcher):
             builder.row(CallbackButton(text="🌍 Везде", payload="send_info_to_all_places"))
             builder.row(CallbackButton(text="📍 По району", payload="menu_broadcast_area"))
             builder.row(CallbackButton(text="🏠 По адресу", payload="menu_broadcast_address"))
-            builder.row(CallbackButton(text="📋 По списку Excel", payload="menu_broadcast_list"))
+            builder.row(CallbackButton(text="📋 По списку (chat_id)", payload="menu_broadcast_list"))
+            builder.row(CallbackButton(text="📁 Из Excel файла", payload="menu_broadcast_from_excel"))
             builder.row(CallbackButton(text="📨 Тест в чат", payload="menu_broadcast_test"))
             builder.row(CallbackButton(text="◀️ Назад", payload="menu_back"))
             await callback.message.delete()
             await callback.message.answer("Рассылка сообщений:\nВыберите тип:", attachments=[builder.as_markup()])
 
         elif callback_data == "menu_broadcast_area":
+            builder = InlineKeyboardBuilder()
+            builder.row(CallbackButton(text="📍 По области", payload="bc_area"))
+            builder.row(CallbackButton(text="📍 По району", payload="bc_district"))
+            builder.row(CallbackButton(text="◀️ Назад", payload="menu_broadcast"))
             await callback.message.delete()
-            await callback.message.answer(
-                "Рассылка по району области:\n\n"
-                "/send_area Область | текст\n"
-                "Пример: /send_area Томская область | Важное сообщение\n\n"
-                "/send_district Область | Район | текст\n"
-                "Пример: /send_district Томская область | Центральный район | текст"
-            )
+            await callback.message.answer("Рассылка по району области:", attachments=[builder.as_markup()])
 
         elif callback_data == "menu_broadcast_address":
+            builder = InlineKeyboardBuilder()
+            builder.row(CallbackButton(text="🏠 По адресу", payload="bc_address"))
+            builder.row(CallbackButton(text="📁 Загрузить адреса", payload="load_addresses_cmd"))
+            builder.row(CallbackButton(text="◀️ Назад", payload="menu_broadcast"))
             await callback.message.delete()
-            await callback.message.answer(
-                "Рассылка по адресу:\n\n"
-                "/send_address Адрес | текст\n"
-                "Пример: /send_address ул. Ленина, 1 | Текст сообщения\n\n"
-                "/load_addresses — загрузить адреса из Excel"
-            )
+            await callback.message.answer("Рассылка по адресу:", attachments=[builder.as_markup()])
 
         elif callback_data == "menu_broadcast_list":
+            await context.set_state(BroadcastListState.waiting_for_text)
             await callback.message.delete()
-            await callback.message.answer(
-                "Рассылка по списку из Excel:\n\n"
-                "/send_list текст\n\n"
-                "Файл broadcast_targets.xlsx должен быть в корне проекта\n"
-                "с колонкой chat_id."
-            )
+            await callback.message.answer("Введите текст рассылки (из broadcast_targets.xlsx):")
 
         elif callback_data == "menu_broadcast_test":
+            await context.set_state(BroadcastTestState.waiting_for_chat_id)
             await callback.message.delete()
-            await callback.message.answer(
-                "Тестовая отправка:\n\n"
-                "/send_test chat_id текст\n"
-                "Пример: /send_test -74214245620313 Привет!"
-            )
+            await callback.message.answer("Введите chat_id чата:")
+
+        elif callback_data == "menu_broadcast_from_excel":
+            await context.set_state(BroadcastExcelState.waiting_for_filename)
+            await callback.message.delete()
+            await callback.message.answer("Введите имя Excel файла (в корне проекта):")
 
         elif callback_data == "send_info_to_channels":
             await start_send_message_to_channels_flow(callback, context)
@@ -455,30 +554,22 @@ def setup_handlers(dp: Dispatcher):
             await callback.message.answer("Планировщик публикаций:\nВыберите действие:", attachments=[builder.as_markup()])
 
         elif callback_data == "menu_schedule_create":
+            builder = InlineKeyboardBuilder()
+            builder.row(CallbackButton(text="💬 В чаты МКД", payload="sched_chats"))
+            builder.row(CallbackButton(text="📢 В каналы", payload="sched_channels"))
+            builder.row(CallbackButton(text="🌍 Везде", payload="sched_all"))
+            builder.row(CallbackButton(text="📍 По району", payload="sched_area"))
+            builder.row(CallbackButton(text="◀️ Назад", payload="menu_scheduler"))
             await callback.message.delete()
-            await callback.message.answer(
-                "Создание отложенной публикации:\n\n"
-                "/schedule_post target yyyy-mm-dd hh:mm текст\n\n"
-                "Цели:\n"
-                "• chats — чаты МКД\n"
-                "• channels — каналы\n"
-                "• all — всё\n"
-                "• area:Район — по району\n\n"
-                "Примеры:\n"
-                "/schedule_post chats 2026-06-25 09:00 Доброе утро!\n"
-                "/schedule_post area:Центральный 2026-06-25 12:00 Важное сообщение"
-            )
+            await callback.message.answer("Куда отправить отложенный пост:", attachments=[builder.as_markup()])
 
         elif callback_data == "menu_schedule_list":
             await scheduled_posts_command(message_event)
 
         elif callback_data == "menu_schedule_cancel":
+            await context.set_state(CancelScheduleState.waiting_for_id)
             await callback.message.delete()
-            await callback.message.answer(
-                "Отмена отложенной публикации:\n\n"
-                "/cancel_scheduled_post id\n"
-                "Пример: /cancel_scheduled_post 123"
-            )
+            await callback.message.answer("Введите ID отложенной публикации для отмены:")
 
         # === АНАЛИТИКА ===
         elif callback_data == "menu_analytics":
@@ -490,15 +581,15 @@ def setup_handlers(dp: Dispatcher):
             await callback.message.answer("Аналитика:\nВыберите раздел:", attachments=[builder.as_markup()])
 
         elif callback_data == "menu_analytics_activity":
+            builder = InlineKeyboardBuilder()
+            builder.row(CallbackButton(text="📅 За сутки", payload="act_day"))
+            builder.row(CallbackButton(text="📅 За неделю", payload="act_week"))
+            builder.row(CallbackButton(text="📅 За месяц", payload="act_month"))
+            builder.row(CallbackButton(text="📅 За квартал", payload="act_quarter"))
+            builder.row(CallbackButton(text="📅 За год", payload="act_year"))
+            builder.row(CallbackButton(text="◀️ Назад", payload="menu_analytics"))
             await callback.message.delete()
-            await callback.message.answer(
-                "Рейтинг активности чатов:\n\n"
-                "/activity_rating day — за сутки\n"
-                "/activity_rating week — за неделю\n"
-                "/activity_rating month — за месяц\n"
-                "/activity_rating quarter — за квартал\n"
-                "/activity_rating year — за год"
-            )
+            await callback.message.answer("Рейтинг активности чатов:", attachments=[builder.as_markup()])
 
         elif callback_data == "menu_analytics_critical":
             builder = InlineKeyboardBuilder()
@@ -509,15 +600,15 @@ def setup_handlers(dp: Dispatcher):
             await callback.message.answer("Анализ критических ситуаций:", attachments=[builder.as_markup()])
 
         elif callback_data == "menu_critical_report":
+            builder = InlineKeyboardBuilder()
+            builder.row(CallbackButton(text="📅 За сутки", payload="crit_day"))
+            builder.row(CallbackButton(text="📅 За неделю", payload="crit_week"))
+            builder.row(CallbackButton(text="📅 За месяц", payload="crit_month"))
+            builder.row(CallbackButton(text="📅 За квартал", payload="crit_quarter"))
+            builder.row(CallbackButton(text="📅 За год", payload="crit_year"))
+            builder.row(CallbackButton(text="◀️ Назад", payload="menu_analytics_critical"))
             await callback.message.delete()
-            await callback.message.answer(
-                "Отчёт по критическим ситуациям:\n\n"
-                "/critical_summary day — за сутки\n"
-                "/critical_summary week — за неделю\n"
-                "/critical_summary month — за месяц\n"
-                "/critical_summary quarter — за квартал\n"
-                "/critical_summary year — за год"
-            )
+            await callback.message.answer("Отчёт по критическим ситуациям:", attachments=[builder.as_markup()])
 
         elif callback_data == "menu_critical_keywords":
             builder = InlineKeyboardBuilder()
@@ -532,11 +623,13 @@ def setup_handlers(dp: Dispatcher):
         elif callback_data == "menu_critical_list":
             await critical_keywords_command(message_event)
         elif callback_data == "menu_critical_add":
+            await context.set_state(CriticalAddState.waiting_for_word)
             await callback.message.delete()
-            await callback.message.answer("/critical_add слово\nПример: /critical_add течет")
+            await callback.message.answer("Введите ключевое слово для добавления:")
         elif callback_data == "menu_critical_remove":
+            await context.set_state(CriticalRemoveState.waiting_for_word)
             await callback.message.delete()
-            await callback.message.answer("/critical_remove слово\nПример: /critical_remove течет")
+            await callback.message.answer("Введите ключевое слово для удаления:")
         elif callback_data == "menu_critical_reload":
             await critical_reload_command(message_event)
 
@@ -559,6 +652,7 @@ def setup_handlers(dp: Dispatcher):
             builder.row(CallbackButton(text="➖ Удалить слово", payload="menu_badwords_remove"))
             builder.row(CallbackButton(text="🔄 Перечитать файл", payload="menu_badwords_reload"))
             builder.row(CallbackButton(text="🔍 Проверить текст", payload="menu_badwords_test"))
+            builder.row(CallbackButton(text="🔤 Морфоанализ", payload="menu_badwords_morph"))
             builder.row(CallbackButton(text="◀️ Назад", payload="menu_moderation"))
             await callback.message.delete()
             await callback.message.answer("Управление запрещёнными словами:", attachments=[builder.as_markup()])
@@ -566,16 +660,21 @@ def setup_handlers(dp: Dispatcher):
         elif callback_data == "menu_badwords_count":
             await badwords_count_command(message_event)
         elif callback_data == "menu_badwords_add":
+            await context.set_state(BadWordsAddState.waiting_for_word)
             await callback.message.delete()
-            await callback.message.answer("/badwords_add слово\nПример: /badwords_add матюк")
+            await callback.message.answer("Введите слово для добавления:")
         elif callback_data == "menu_badwords_remove":
+            await context.set_state(BadWordsRemoveState.waiting_for_word)
             await callback.message.delete()
-            await callback.message.answer("/badwords_remove слово\nПример: /badwords_remove матюк")
+            await callback.message.answer("Введите слово для удаления:")
         elif callback_data == "menu_badwords_reload":
             await badwords_reload_command(message_event)
         elif callback_data == "menu_badwords_test":
+            await context.set_state(BadWordsTestState.waiting_for_text)
             await callback.message.delete()
-            await callback.message.answer("/badwords_test текст\nПример: /badwords_test проверка")
+            await callback.message.answer("Введите текст для проверки:")
+        elif callback_data == "menu_badwords_morph":
+            await badwords_morph_command(message_event)
 
         # === ПУБЛИКАЦИИ ===
         elif callback_data == "menu_publications":
@@ -587,15 +686,82 @@ def setup_handlers(dp: Dispatcher):
             await callback.message.answer("Ссылки на публикации UK/RSO:", attachments=[builder.as_markup()])
 
         elif callback_data == "menu_pub_add":
+            builder = InlineKeyboardBuilder()
+            builder.row(CallbackButton(text="🔗 Ссылка УК", payload="pub_add_uk"))
+            builder.row(CallbackButton(text="🔗 Ссылка РСО", payload="pub_add_rso"))
+            builder.row(CallbackButton(text="◀️ Назад", payload="menu_publications"))
             await callback.message.delete()
-            await callback.message.answer(
-                "/publication_add uk|rso ссылка [название]\n\n"
-                "Примеры:\n"
-                "/publication_add uk https://example.com/news Новость УК\n"
-                "/publication_add rso https://example.com/doc Документ РСО"
-            )
+            await callback.message.answer("Добавление ссылки на публикацию:", attachments=[builder.as_markup()])
         elif callback_data == "menu_pub_list":
             await publication_links_command(message_event)
+
+        # === НОВЫЕ CALLBACK-ОБРАБОТЧИКИ (рассылка) ===
+        elif callback_data == "bc_area":
+            await context.set_state(BroadcastAreaState.waiting_for_area)
+            await callback.message.delete()
+            await callback.message.answer("Введите область (например: Томская область):")
+
+        elif callback_data == "bc_district":
+            await context.set_state(BroadcastDistrictState.waiting_for_district)
+            await callback.message.delete()
+            await callback.message.answer("Введите район (например: Центральный район):")
+
+        elif callback_data == "bc_address":
+            await context.set_state(BroadcastAddressState.waiting_for_address)
+            await callback.message.delete()
+            await callback.message.answer("Введите адрес (например: ул. Ленина, 1):")
+
+        elif callback_data == "pub_add_uk":
+            await context.set_state(PublicationAddState.waiting_for_url)
+            await context.update_data(pub_source_type="uk")
+            await callback.message.delete()
+            await callback.message.answer("Введите URL ссылки УК:")
+
+        elif callback_data == "pub_add_rso":
+            await context.set_state(PublicationAddState.waiting_for_url)
+            await context.update_data(pub_source_type="rso")
+            await callback.message.delete()
+            await callback.message.answer("Введите URL ссылки РСО:")
+
+        # === CALLBACK: планировщик (выбор цели) ===
+        elif callback_data == "sched_chats":
+            await context.set_state(ScheduleState.waiting_for_datetime)
+            await context.update_data(sched_target_type="chats")
+            await callback.message.delete()
+            await callback.message.answer("Введите дату и время (yyyy-mm-dd hh:mm):")
+
+        elif callback_data == "sched_channels":
+            await context.set_state(ScheduleState.waiting_for_datetime)
+            await context.update_data(sched_target_type="channels")
+            await callback.message.delete()
+            await callback.message.answer("Введите дату и время (yyyy-mm-dd hh:mm):")
+
+        elif callback_data == "sched_all":
+            await context.set_state(ScheduleState.waiting_for_datetime)
+            await context.update_data(sched_target_type="all")
+            await callback.message.delete()
+            await callback.message.answer("Введите дату и время (yyyy-mm-dd hh:mm):")
+
+        elif callback_data == "sched_area":
+            await context.set_state(ScheduleAreaState.waiting_for_area)
+            await callback.message.delete()
+            await callback.message.answer("Введите район (например: Центральный):")
+
+        # === CALLBACK: аналитика (рейтинг активности) ===
+        elif callback_data in ("act_day", "act_week", "act_month", "act_quarter", "act_year"):
+            period_map = {
+                "act_day": "day", "act_week": "week", "act_month": "month",
+                "act_quarter": "quarter", "act_year": "year",
+            }
+            await activity_rating_command_with_period(message_event, period_map[callback_data])
+
+        # === CALLBACK: аналитика (критические ситуации) ===
+        elif callback_data in ("crit_day", "crit_week", "crit_month", "crit_quarter", "crit_year"):
+            period_map = {
+                "crit_day": "day", "crit_week": "week", "crit_month": "month",
+                "crit_quarter": "quarter", "crit_year": "year",
+            }
+            await critical_summary_command_with_period(message_event, period_map[callback_data])
 
         # === УПРАВЛЕНИЕ ===
         elif callback_data == "menu_management":
@@ -848,9 +1014,17 @@ def setup_handlers(dp: Dispatcher):
         if not await require_admin(event):
             return
 
+        from services.bad_words import HAS_MORPH
+        morph_info = ""
+        if HAS_MORPH:
+            morph_count = len(BAD_WORDS_DETECTOR.lemma_forms)
+            morph_info = f"\nСлов со словоформами: {morph_count}"
+        else:
+            morph_info = "\n⚠️ pymorphy2 не установлен"
+
         await event.message.answer(
             f"Загружено запрещённых слов: {len(BAD_WORDS)}\n"
-            f"Файл: {BAD_WORDS_PATH}"
+            f"Файл: {BAD_WORDS_PATH}{morph_info}"
         )
 
     @dp.message_created(Command('badwords_reload'))
@@ -901,8 +1075,50 @@ def setup_handlers(dp: Dispatcher):
             await event.message.answer("Укажите текст: /badwords_test текст")
             return
 
-        result = BAD_WORDS_DETECTOR.contains(text)
-        await event.message.answer("Сработает фильтр." if result else "Фильтр не сработает.")
+        result = BAD_WORDS_DETECTOR.find(text)
+        if result:
+            await event.message.answer(
+                f"Сработает фильтр.\n"
+                f"Слово: {result.word}\n"
+                f"Способ обнаружения: {result.source}"
+            )
+        else:
+            await event.message.answer("Фильтр не сработает.")
+
+    @dp.message_created(Command('badwords_morph'))
+    async def badwords_morph_command(event: MessageCreated):
+        if not await require_admin(event):
+            return
+
+        from services.bad_words import HAS_MORPH
+        if not HAS_MORPH:
+            await event.message.answer(
+                "Морфологический анализ НЕ активирован.\n\n"
+                "Для активации:\n"
+                "1. pip install pymorphy2\n"
+                "2. Перезапустите бота\n\n"
+                "Без pymorphy2 бот работает в режиме:\n"
+                "- Юникод-нормализация\n"
+                "- Подмена букв (leet-speak)\n"
+                "- Регистронезависимость\n\n"
+                "С pymorphy2 добавляется:\n"
+                "- Отлов словоформ (склонения, спряжения)\n"
+                "- Анализ лемм (корневых форм)"
+            )
+            return
+
+        morph_count = len(BAD_WORDS_DETECTOR.lemma_forms)
+        total_words = len(BAD_WORDS_DETECTOR.words)
+        await event.message.answer(
+            f"Морфологический анализ: активирован ✅\n\n"
+            f"Слов в списке: {total_words}\n"
+            f"Слов со сгенерированными формами: {morph_count}\n"
+            f"Файл: {BAD_WORDS_PATH}\n\n"
+            f"Детектор обнаруживает:\n"
+            f"- Точные совпадения (regex)\n"
+            f"- Compact-совпадения (без спецсимволов)\n"
+            f"- Морфологические словоформы (pymorphy2)"
+        )
 
     @dp.message_created(Command('moderation_logs'))
     async def moderation_logs_command(event: MessageCreated):
@@ -1216,6 +1432,55 @@ def setup_handlers(dp: Dispatcher):
             chat_ids=chat_ids,
             text_for_send=text_for_send,
             target_description="список broadcast_targets.xlsx",
+        )
+
+    @dp.message_created(Command('send_from_excel'))
+    async def send_from_excel_command(event: MessageCreated):
+        if not await require_admin(event):
+            return
+
+        args = command_args(event)
+        parts = args.split(maxsplit=1)
+        if len(parts) < 2:
+            await event.message.answer(
+                "Формат: /send_from_excel файл.xlsx текст рассылки\n\n"
+                "Excel может содержать колонки:\n"
+                "- chat_id — прямая рассылка по ID\n"
+                "- адрес / address — поиск по адресам\n"
+                "- область / area — поиск по области\n"
+                "- район / district — поиск по району\n"
+                "- ук / management_company — поиск по УК\n"
+                "- рсо / resource_org — поиск по РСО\n\n"
+                "Примеры:\n"
+                "/send_from_excel targets.xlsx Важное сообщение\n"
+                "/send_from_excel addresses.xlsx Текст рассылки"
+            )
+            return
+
+        file_name = parts[0].strip()
+        text_for_send = parts[1]
+
+        excel_path = Path(__file__).resolve().parents[1] / file_name
+        if not excel_path.exists():
+            await event.message.answer(f"Файл {file_name} не найден в корне проекта.")
+            return
+
+        try:
+            import pandas as pd
+            df = pd.read_excel(str(excel_path))
+            chat_ids = db.resolve_chat_ids_from_dataframe(df)
+        except Exception as exc:
+            await event.message.answer(
+                f"Ошибка чтения файла {file_name}:\n{exc}"
+            )
+            return
+
+        col_info = ", ".join(df.columns.tolist())
+        await send_to_selected_chats(
+            event,
+            chat_ids=chat_ids,
+            text_for_send=text_for_send,
+            target_description=f"файл {file_name} (колонки: {col_info})",
         )
 
     @dp.message_created(Command('schedule_post'))
@@ -1742,5 +2007,367 @@ def setup_handlers(dp: Dispatcher):
             f"обновлено: {result['updated']}"
         )
 
+    setup_promote_bot_handlers(dp, db, require_admin)
 
-    
+    # === STATE-ОБРАБОТЧИКИ: Рассылка по области ===
+    @dp.message_created(BroadcastAreaState.waiting_for_area)
+    async def bc_area_get_area(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        area = event.message.body.text.strip()
+        await context.update_data(bc_area=area)
+        await context.set_state(BroadcastAreaState.waiting_for_text)
+        await event.message.answer(f"Область: {area}\nВведите текст рассылки:")
+
+    @dp.message_created(BroadcastAreaState.waiting_for_text)
+    async def bc_area_get_text(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        data = await context.get_data()
+        area = data.get("bc_area", "")
+        text_for_send = event.message.body.text
+        await context.clear()
+        chat_ids = db.get_chat_ids_by_area(area)
+        await send_to_selected_chats(event, chat_ids, text_for_send, f"область {area}")
+
+    # === STATE-ОБРАБОТЧИКИ: Рассылка по району ===
+    @dp.message_created(BroadcastDistrictState.waiting_for_district)
+    async def bc_district_get_district(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        district = event.message.body.text.strip()
+        await context.update_data(bc_district=district)
+        await context.set_state(BroadcastDistrictState.waiting_for_text)
+        await event.message.answer(f"Район: {district}\nВведите текст рассылки:")
+
+    @dp.message_created(BroadcastDistrictState.waiting_for_text)
+    async def bc_district_get_text(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        data = await context.get_data()
+        district = data.get("bc_district", "")
+        text_for_send = event.message.body.text
+        await context.clear()
+        chat_ids = db.get_chat_ids_by_area(district=district)
+        await send_to_selected_chats(event, chat_ids, text_for_send, f"район {district}")
+
+    # === STATE-ОБРАБОТЧИКИ: Рассылка по адресу ===
+    @dp.message_created(BroadcastAddressState.waiting_for_address)
+    async def bc_address_get_address(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        address = event.message.body.text.strip()
+        await context.update_data(bc_address=address)
+        await context.set_state(BroadcastAddressState.waiting_for_text)
+        await event.message.answer(f"Адрес: {address}\nВведите текст рассылки:")
+
+    @dp.message_created(BroadcastAddressState.waiting_for_text)
+    async def bc_address_get_text(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        data = await context.get_data()
+        address = data.get("bc_address", "")
+        text_for_send = event.message.body.text
+        await context.clear()
+        chat_ids = db.get_chat_ids_by_address(address)
+        await send_to_selected_chats(event, chat_ids, text_for_send, f"адрес {address}")
+
+    # === STATE-ОБРАБОТЧИКИ: Рассылка по списку (chat_id) ===
+    @dp.message_created(BroadcastListState.waiting_for_text)
+    async def bc_list_get_text(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        text_for_send = event.message.body.text
+        await context.clear()
+        excel_path = Path(__file__).resolve().parents[1] / "broadcast_targets.xlsx"
+        try:
+            chat_ids = db.load_broadcast_targets_from_excel(str(excel_path))
+        except Exception as exc:
+            await event.message.answer(f"Ошибка загрузки broadcast_targets.xlsx:\n{exc}")
+            return
+        await send_to_selected_chats(event, chat_ids, text_for_send, "список broadcast_targets.xlsx")
+
+    # === STATE-ОБРАБОТЧИКИ: Рассылка из Excel файла ===
+    @dp.message_created(BroadcastExcelState.waiting_for_filename)
+    async def bc_excel_get_filename(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        file_name = event.message.body.text.strip()
+        excel_path = Path(__file__).resolve().parents[1] / file_name
+        if not excel_path.exists():
+            await event.message.answer(f"Файл {file_name} не найден. Введите другое имя или /cancel:")
+            return
+        await context.update_data(bc_excel_file=file_name)
+        await context.set_state(BroadcastExcelState.waiting_for_text)
+        await event.message.answer(f"Файл: {file_name}\nВведите текст рассылки:")
+
+    @dp.message_created(BroadcastExcelState.waiting_for_text)
+    async def bc_excel_get_text(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        data = await context.get_data()
+        file_name = data.get("bc_excel_file", "")
+        text_for_send = event.message.body.text
+        await context.clear()
+        excel_path = Path(__file__).resolve().parents[1] / file_name
+        try:
+            import pandas as pd
+            df = pd.read_excel(str(excel_path))
+            chat_ids = db.resolve_chat_ids_from_dataframe(df)
+        except Exception as exc:
+            await event.message.answer(f"Ошибка чтения {file_name}:\n{exc}")
+            return
+        col_info = ", ".join(df.columns.tolist())
+        await send_to_selected_chats(event, chat_ids, text_for_send, f"файл {file_name} (колонки: {col_info})")
+
+    # === STATE-ОБРАБОТЧИКИ: Тест в чат ===
+    @dp.message_created(BroadcastTestState.waiting_for_chat_id)
+    async def bc_test_get_chat_id(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        try:
+            chat_id = int(event.message.body.text.strip())
+        except ValueError:
+            await event.message.answer("chat_id должен быть числом. Попробуйте ещё раз или /cancel:")
+            return
+        await context.update_data(bc_test_chat_id=chat_id)
+        await context.set_state(BroadcastTestState.waiting_for_text)
+        await event.message.answer(f"Чат: {chat_id}\nВведите текст сообщения:")
+
+    @dp.message_created(BroadcastTestState.waiting_for_text)
+    async def bc_test_get_text(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        data = await context.get_data()
+        chat_id = data.get("bc_test_chat_id")
+        text = event.message.body.text
+        await context.clear()
+        try:
+            await event.bot.send_message(chat_id=chat_id, text=text)
+            await event.message.answer(f"Тестовое сообщение отправлено в {chat_id}.")
+        except Exception as exc:
+            await event.message.answer(f"Ошибка отправки в {chat_id}: {exc}")
+
+    # === STATE-ОБРАБОТЧИКИ: Планировщик (без района) ===
+    @dp.message_created(ScheduleState.waiting_for_datetime)
+    async def sched_get_datetime(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        try:
+            publish_at = datetime.strptime(event.message.body.text.strip(), "%Y-%m-%d %H:%M")
+        except ValueError:
+            await event.message.answer("Неверный формат. Используйте yyyy-mm-dd hh:mm или /cancel:")
+            return
+        await context.update_data(sched_publish_at=event.message.body.text.strip())
+        await context.set_state(ScheduleState.waiting_for_text)
+        await event.message.answer("Введите текст поста:")
+
+    @dp.message_created(ScheduleState.waiting_for_text)
+    async def sched_get_text(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        data = await context.get_data()
+        target_type = data.get("sched_target_type", "chats")
+        publish_at = datetime.strptime(data["sched_publish_at"], "%Y-%m-%d %H:%M")
+        text = event.message.body.text
+        sender = getattr(event.message, "sender", None)
+        await context.clear()
+        post_id = db.create_scheduled_post(
+            target_type=target_type,
+            publish_at=publish_at,
+            text=text,
+            attachments=[],
+            created_by=getattr(sender, "user_id", None),
+        )
+        if post_id:
+            await event.message.answer(
+                f"Отложенный пост создан:\nID: {post_id}\nЦель: {target_type}\nДата: {publish_at:%Y-%m-%d %H:%M}"
+            )
+        else:
+            await event.message.answer("Не удалось создать отложенный пост.")
+
+    # === STATE-ОБРАБОТЧИКИ: Планировщик (по району) ===
+    @dp.message_created(ScheduleAreaState.waiting_for_area)
+    async def sched_area_get_area(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        area = event.message.body.text.strip()
+        await context.update_data(sched_area=area)
+        await context.set_state(ScheduleAreaState.waiting_for_datetime)
+        await event.message.answer(f"Район: {area}\nВведите дату и время (yyyy-mm-dd hh:mm):")
+
+    @dp.message_created(ScheduleAreaState.waiting_for_datetime)
+    async def sched_area_get_datetime(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        try:
+            publish_at = datetime.strptime(event.message.body.text.strip(), "%Y-%m-%d %H:%M")
+        except ValueError:
+            await event.message.answer("Неверный формат. Используйте yyyy-mm-dd hh:mm или /cancel:")
+            return
+        await context.update_data(sched_area_dt=event.message.body.text.strip())
+        await context.set_state(ScheduleAreaState.waiting_for_text)
+        await event.message.answer("Введите текст поста:")
+
+    @dp.message_created(ScheduleAreaState.waiting_for_text)
+    async def sched_area_get_text(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        data = await context.get_data()
+        area = data.get("sched_area", "")
+        publish_at = datetime.strptime(data["sched_area_dt"], "%Y-%m-%d %H:%M")
+        text = event.message.body.text
+        sender = getattr(event.message, "sender", None)
+        await context.clear()
+        post_id = db.create_scheduled_post(
+            target_type="area",
+            target_filter={"area": area},
+            publish_at=publish_at,
+            text=text,
+            attachments=[],
+            created_by=getattr(sender, "user_id", None),
+        )
+        if post_id:
+            await event.message.answer(
+                f"Отложенный пост создан:\nID: {post_id}\nРайон: {area}\nДата: {publish_at:%Y-%m-%d %H:%M}"
+            )
+        else:
+            await event.message.answer("Не удалось создать отложенный пост.")
+
+    # === STATE-ОБРАБОТЧИКИ: Отмена поста ===
+    @dp.message_created(CancelScheduleState.waiting_for_id)
+    async def cancel_sched_get_id(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        try:
+            post_id = int(event.message.body.text.strip())
+        except ValueError:
+            await event.message.answer("ID должен быть числом. Попробуйте ещё раз или /cancel:")
+            return
+        await context.clear()
+        if db.cancel_scheduled_post(post_id):
+            await event.message.answer(f"Пост #{post_id} отменён.")
+        else:
+            await event.message.answer(f"Не удалось отменить пост #{post_id}. Он не найден или уже обработан.")
+
+    # === STATE-ОБРАБОТЧИКИ: Критические ключевые слова ===
+    @dp.message_created(CriticalAddState.waiting_for_word)
+    async def critical_add_get_word(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        keyword = event.message.body.text.strip()
+        await context.clear()
+        was_added = add_critical_keyword(keyword)
+        await event.message.answer("Ключевое слово добавлено." if was_added else "Такое ключевое слово уже есть.")
+
+    @dp.message_created(CriticalRemoveState.waiting_for_word)
+    async def critical_remove_get_word(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        keyword = event.message.body.text.strip()
+        await context.clear()
+        was_removed = remove_critical_keyword(keyword)
+        await event.message.answer("Ключевое слово удалено." if was_removed else "Такого ключевого слова нет.")
+
+    # === STATE-ОБРАБОТЧИКИ: Запрещённые слова ===
+    @dp.message_created(BadWordsAddState.waiting_for_word)
+    async def badwords_add_get_word(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        word = event.message.body.text.strip()
+        await context.clear()
+        was_added = add_bad_word(word)
+        await event.message.answer("Слово добавлено." if was_added else "Такое слово уже есть в списке.")
+
+    @dp.message_created(BadWordsRemoveState.waiting_for_word)
+    async def badwords_remove_get_word(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        word = event.message.body.text.strip()
+        await context.clear()
+        was_removed = remove_bad_word(word)
+        await event.message.answer("Слово удалено." if was_removed else "Такого слова нет в списке.")
+
+    @dp.message_created(BadWordsTestState.waiting_for_text)
+    async def badwords_test_get_text(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        text = event.message.body.text
+        await context.clear()
+        result = BAD_WORDS_DETECTOR.find(text)
+        if result:
+            await event.message.answer(f"Сработает фильтр.\nСлово: {result.word}\nСпособ: {result.source}")
+        else:
+            await event.message.answer("Фильтр не сработает.")
+
+    # === STATE-ОБРАБОТЧИКИ: Публикации ===
+    @dp.message_created(PublicationAddState.waiting_for_url)
+    async def pub_add_get_url(event: MessageCreated, context: MemoryContext):
+        if event.message.body.text == "/cancel":
+            await context.clear()
+            await event.message.answer("Отменено. /start — главное меню")
+            return
+        url = event.message.body.text.strip()
+        if not extract_urls(url):
+            await event.message.answer("Не вижу корректную ссылку http/https. Попробуйте ещё раз или /cancel:")
+            return
+        await context.update_data(pub_url=url)
+        await context.set_state(PublicationAddState.waiting_for_title)
+        await event.message.answer("Введите название публикации (или /skip чтобы пропустить):")
+
+    @dp.message_created(PublicationAddState.waiting_for_title)
+    async def pub_add_get_title(event: MessageCreated, context: MemoryContext):
+        data = await context.get_data()
+        url = data.get("pub_url", "")
+        source_type = data.get("pub_source_type", "uk")
+        title = event.message.body.text if event.message.body.text != "/skip" else None
+        await context.clear()
+        if db.save_publication_link(publication_url=url, source_type=source_type, title=title):
+            await event.message.answer("Ссылка на публикацию сохранена.")
+        else:
+            await event.message.answer("Не удалось сохранить ссылку.")
+

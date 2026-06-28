@@ -1,7 +1,31 @@
+import inspect as _inspect
+if not hasattr(_inspect, "getargspec"):
+    _orig_getfullargspec = _inspect.getfullargspec
+    def _getargspec_compat(func):
+        spec = _orig_getfullargspec(func)
+        return (spec.args, spec.varargs, spec.varkw, spec.defaults)
+    _inspect.getargspec = _getargspec_compat
+
+import logging
 import re
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
+
+try:
+    import pymorphy2
+    _morph = pymorphy2.MorphAnalyzer()
+    HAS_MORPH = True
+except ImportError:
+    _morph = None
+    HAS_MORPH = False
+    logger.warning("pymorphy2 не установлен. Морфологический анализ словоформ недоступен.")
+except Exception as e:
+    _morph = None
+    HAS_MORPH = False
+    logger.warning("Ошибка инициализации pymorphy2: %s", e)
 
 
 SUBSTITUTIONS = str.maketrans({
@@ -37,10 +61,34 @@ class BadWordMatch:
     source: str
 
 
+def _generate_word_forms(word: str) -> set[str]:
+    if not HAS_MORPH or len(word) < 3:
+        return set()
+
+    forms = set()
+    try:
+        parsed = _morph.parse(word)
+        if not parsed:
+            return set()
+
+        best = parsed[0]
+        for form in best.lexeme:
+            normal_form = form.normal_form
+            forms.add(normal_form)
+            for variant in form.forms:
+                if hasattr(variant, "word"):
+                    forms.add(variant.word)
+    except Exception:
+        logger.debug("Ошибка морфологического анализа слова: %s", word)
+
+    return forms
+
+
 class BadWordsDetector:
     def __init__(self, words: set[str] | None = None):
         self.words: set[str] = set()
         self.normalized_words: dict[str, str] = {}
+        self.lemma_forms: dict[str, set[str]] = {}
         self.pattern = None
         self.reload(words or set())
 
@@ -51,6 +99,18 @@ class BadWordsDetector:
             for word in self.words
             if normalize_compact(word)
         }
+        self.lemma_forms = {}
+        if HAS_MORPH:
+            for word in self.words:
+                forms = _generate_word_forms(word)
+                if forms:
+                    self.lemma_forms[word] = forms
+            if self.lemma_forms:
+                logger.info(
+                    "Сгенерированы словоформы для %d из %d слов",
+                    len(self.lemma_forms),
+                    len(self.words),
+                )
         self.pattern = self._build_pattern()
 
     def find(self, text: str | None) -> BadWordMatch | None:
@@ -72,6 +132,30 @@ class BadWordsDetector:
             if len(normalized_word) >= 3 and normalized_word in compact_text:
                 return BadWordMatch(word=original, source="compact")
 
+        if HAS_MORPH and self.lemma_forms:
+            morph_match = self._check_morphology(text)
+            if morph_match:
+                return morph_match
+
+        return None
+
+    def _check_morphology(self, text: str) -> BadWordMatch | None:
+        if not HAS_MORPH or not _morph:
+            return None
+
+        words_in_text = re.findall(r"[а-яёА-ЯЁa-zA-Z]{3,}", text)
+        for token in words_in_text:
+            try:
+                parsed = _morph.parse(token.lower())
+                if not parsed:
+                    continue
+                best = parsed[0]
+                token_lemma = best.normal_form
+                for bad_word, forms in self.lemma_forms.items():
+                    if token_lemma in forms:
+                        return BadWordMatch(word=bad_word, source="morphology")
+            except Exception:
+                continue
         return None
 
     def contains(self, text: str | None) -> bool:
@@ -81,11 +165,21 @@ class BadWordsDetector:
         if not self.normalized_words:
             return None
 
+        all_variants = set(self.normalized_words.values())
+        if HAS_MORPH and self.lemma_forms:
+            for forms in self.lemma_forms.values():
+                for form in forms:
+                    normalized = normalize_compact(form)
+                    if normalized:
+                        all_variants.add(normalized)
+
         alternatives = sorted(
-            {re.escape(word) for word in self.normalized_words.values()},
+            {re.escape(word) for word in all_variants if len(word) >= 3},
             key=len,
             reverse=True,
         )
+        if not alternatives:
+            return None
         return re.compile(
             rf"(?<![0-9a-zа-яе])(?:{'|'.join(alternatives)})(?![0-9a-zа-яе])",
             re.IGNORECASE,

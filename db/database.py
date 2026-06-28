@@ -914,6 +914,80 @@ class Database:
         finally:
             session.close()
 
+    def get_chat_ids_by_filters(
+        self,
+        addresses: list[str] | None = None,
+        areas: list[str] | None = None,
+        districts: list[str] | None = None,
+        management_companies: list[str] | None = None,
+        resource_orgs: list[str] | None = None,
+    ) -> list[int]:
+        session = self.Session()
+        try:
+            query = (
+                session.query(Chat.chat_id)
+                .join(ChatAddress, ChatAddress.chat_id == Chat.chat_id)
+                .filter(Chat.have_bot == True)
+            )
+
+            conditions = []
+            if addresses:
+                addr_conditions = [
+                    ChatAddress.address.ilike(f"%{addr}%")
+                    for addr in addresses if addr
+                ]
+                if addr_conditions:
+                    from sqlalchemy import or_
+                    conditions.append(or_(*addr_conditions))
+
+            if areas:
+                area_conditions = [
+                    ChatAddress.area.ilike(f"%{area}%")
+                    for area in areas if area
+                ]
+                if area_conditions:
+                    from sqlalchemy import or_
+                    conditions.append(or_(*area_conditions))
+
+            if districts:
+                district_conditions = [
+                    ChatAddress.district.ilike(f"%{district}%")
+                    for district in districts if district
+                ]
+                if district_conditions:
+                    from sqlalchemy import or_
+                    conditions.append(or_(*district_conditions))
+
+            if management_companies:
+                mc_conditions = [
+                    ChatAddress.management_company.ilike(f"%{mc}%")
+                    for mc in management_companies if mc
+                ]
+                if mc_conditions:
+                    from sqlalchemy import or_
+                    conditions.append(or_(*mc_conditions))
+
+            if resource_orgs:
+                ro_conditions = [
+                    ChatAddress.resource_org.ilike(f"%{ro}%")
+                    for ro in resource_orgs if ro
+                ]
+                if ro_conditions:
+                    from sqlalchemy import or_
+                    conditions.append(or_(*ro_conditions))
+
+            if not conditions:
+                return []
+
+            from sqlalchemy import and_
+            query = query.filter(and_(*conditions))
+            return list({row.chat_id for row in query.all()})
+        except Exception as e:
+            logging.error(f"Ошибка получения чатов по фильтрам: {e}")
+            return []
+        finally:
+            session.close()
+
     def load_broadcast_targets_from_excel(self, excel_file_path: str) -> list[int]:
         try:
             df = pd.read_excel(excel_file_path)
@@ -928,6 +1002,46 @@ class Database:
         except Exception as e:
             logging.error(f"Ошибка загрузки списка получателей из Excel: {e}")
             raise
+
+    def resolve_chat_ids_from_dataframe(self, df) -> list[int]:
+        col_map = {}
+        for col in df.columns:
+            col_lower = col.lower().strip()
+            if col_lower in ("chat_id", "chatid", "id"):
+                col_map["chat_id"] = col
+            elif col_lower in ("адрес", "address"):
+                col_map["address"] = col
+            elif col_lower in ("область", "area", "район_области"):
+                col_map["area"] = col
+            elif col_lower in ("район", "district"):
+                col_map["district"] = col
+            elif col_lower in ("управляющая_компания", "ук", "management_company", "управляющая компания"):
+                col_map["management_company"] = col
+            elif col_lower in ("ресурсная_организация", "рсо", "resource_org", "ресурсная организация"):
+                col_map["resource_org"] = col
+
+        if "chat_id" in col_map:
+            return [
+                int(cid)
+                for cid in df[col_map["chat_id"]].dropna().astype("int64").tolist()
+            ]
+
+        addresses = df[col_map["address"]].dropna().tolist() if "address" in col_map else None
+        areas = df[col_map["area"]].dropna().tolist() if "area" in col_map else None
+        districts = df[col_map["district"]].dropna().tolist() if "district" in col_map else None
+        mcs = df[col_map["management_company"]].dropna().tolist() if "management_company" in col_map else None
+        ros = df[col_map["resource_org"]].dropna().tolist() if "resource_org" in col_map else None
+
+        if not any([addresses, areas, districts, mcs, ros]):
+            return []
+
+        return self.get_chat_ids_by_filters(
+            addresses=addresses,
+            areas=areas,
+            districts=districts,
+            management_companies=mcs,
+            resource_orgs=ros,
+        )
 
     def load_chat_addresses_from_excel(self, excel_file_path: str) -> Dict[str, int]:
         session = self.Session()
