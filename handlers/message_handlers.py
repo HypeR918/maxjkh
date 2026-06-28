@@ -491,9 +491,9 @@ def setup_handlers(dp: Dispatcher):
         callback_data = callback.callback.payload
         message_event = callback_as_message_created(callback)
 
-        # Единая проверка прав для всех callback
-        cb_sender = getattr(callback.message, "sender", None)
-        cb_user_id = getattr(cb_sender, "user_id", None)
+        # Проверка прав через from_user
+        from_user = getattr(callback, "from_user", None)
+        cb_user_id = getattr(from_user, "user_id", None)
         if not cb_user_id or cb_user_id not in Config.ADMIN_ID_LIST:
             await callback.message.answer("Access denied.")
             return
