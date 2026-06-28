@@ -9,6 +9,8 @@ app.log
 
 .uv-cache/
 _restore/
+MaxBot/
+Max_bot/
 
 .pytest_cache/
 .mypy_cache/

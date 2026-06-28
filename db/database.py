@@ -668,24 +668,39 @@ class Database:
         finally:
             session.close()
 
+    def _detect_source_type(self, title: str | None) -> str | None:
+        """Определяет тип источника (uk/rso) по названию. Возвращает None, если не определено."""
+        if not title:
+            return None
+        lowered = title.lower()
+        uk_keywords = ("уk", "ук", "управляющ", "жкх", "тсж", "жск", "housing")
+        rso_keywords = ("рсо", "ресурсоснабжа", "теплосеть", "водоканал", "энергосбыт")
+        if any(kw in lowered for kw in uk_keywords):
+            return "uk"
+        if any(kw in lowered for kw in rso_keywords):
+            return "rso"
+        return None
+
     def get_known_source_info(self, chat_id: int) -> dict | None:
         session = self.Session()
         try:
             chat = session.query(Chat).filter_by(chat_id=chat_id).first()
             if chat:
+                source_type = self._detect_source_type(chat.title)
                 return {
                     "chat_id": chat.chat_id,
                     "title": chat.title,
-                    "source_type": "chat",
+                    "source_type": source_type or "chat",
                     "is_active": chat.is_active,
                 }
 
             channel = session.query(Channels).filter_by(chat_id=chat_id).first()
             if channel:
+                source_type = self._detect_source_type(channel.title)
                 return {
                     "chat_id": channel.chat_id,
                     "title": channel.title,
-                    "source_type": "channel",
+                    "source_type": source_type or "channel",
                     "is_active": channel.is_active,
                 }
 
@@ -1536,19 +1551,23 @@ class Database:
     def users_count_in_chat(self, chat_id: int, users_count: int, chat_type):
         session = self.Session()
         try:
-            try:
-                chat = session.query(Chat).filter_by(chat_id=chat_id).first()
-                if not chat:
-                    logging.error(f"Чат {chat_id} не найден")
+            chat = session.query(Chat).filter_by(chat_id=chat_id).first()
+            if not chat:
+                channel = session.query(Channels).filter_by(chat_id=chat_id).first()
+                if not channel:
+                    logging.error(f"Чат или канал {chat_id} не найден")
+                    return
+                channel.count_of_users = users_count
+                channel.chat_type = chat_type
+            else:
                 chat.count_of_users = users_count
                 chat.chat_type = chat_type
-                session.commit()
-            except Exception as e:
-                session.rollback()
-            finally:
-                session.close()
+            session.commit()
         except Exception as e:
-            logging.error(f"Критическая ошибка: {e}")
+            session.rollback()
+            logging.error(f"Ошибка при обновлении количества пользователей для {chat_id}: {e}")
+        finally:
+            session.close()
 
     def get_chats_with_users_less_than_20(self):
         try:

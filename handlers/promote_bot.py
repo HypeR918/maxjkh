@@ -17,6 +17,8 @@ class GetUserIdState(StatesGroup):
 def setup_promote_bot_handlers(dp, db, require_admin):
     @dp.message_created(PromoteBotState.waiting_for_contact)
     async def handle_promote_bot(event: MessageCreated, context: MemoryContext):
+        if not await require_admin(event):
+            return
         if event.message.body.text == "/cancel":
             await context.clear()
             await event.message.answer("Отменено. /start — главное меню")
@@ -57,6 +59,8 @@ def setup_promote_bot_handlers(dp, db, require_admin):
 
     @dp.message_created(GetUserIdState.waiting_for_contact)
     async def handle_get_user_id(event: MessageCreated, context: MemoryContext):
+        if not await require_admin(event):
+            return
         if event.message.body.text == "/cancel":
             await context.clear()
             await event.message.answer("Отменено. /start — главное меню")

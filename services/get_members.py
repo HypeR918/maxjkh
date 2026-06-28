@@ -16,8 +16,8 @@ async def get_chat_title(bot: MaxBot, chat_id: int) -> str:
         response = await getter.fetch()
         return response.title
     except Exception as e:
-        print(f"[Ошибка для chat_id={chat_id}] {e}")
-        return []
+        logging.error(f"[Ошибка для chat_id={chat_id}] {e}")
+        return ""
 
 
 async def is_admin(bot: MaxBot, chat_id: int) -> bool:

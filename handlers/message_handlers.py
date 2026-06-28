@@ -34,7 +34,7 @@ from handlers.promote_bot import setup_promote_bot_handlers
 
 from datetime import datetime, timedelta
 import time
-from db.database import Database
+from db.database import Database, serialize_attachments
 
 db = Database()
 logger = logging.getLogger(__name__)
@@ -129,10 +129,12 @@ class ScheduleAreaState(StatesGroup):
     waiting_for_area = State()
     waiting_for_datetime = State()
     waiting_for_text = State()
+    waiting_for_attachments = State()
 
 class ScheduleState(StatesGroup):
     waiting_for_datetime = State()
     waiting_for_text = State()
+    waiting_for_attachments = State()
 
 class CancelScheduleState(StatesGroup):
     waiting_for_id = State()
@@ -263,34 +265,31 @@ def remove_critical_keyword(keyword: str) -> bool:
 def parse_report_period(raw_period: str) -> tuple[datetime, str]:
     period = (raw_period or "day").strip().lower()
     now = datetime.now()
-    aliases = {
-        "day": ("день", 1),
-        "daily": ("день", 1),
-        "день": ("день", 1),
-        "сутки": ("день", 1),
-        "week": ("неделю", 7),
-        "weekly": ("неделю", 7),
-        "неделя": ("неделю", 7),
-        "месяц": ("месяц", 30),
-        "month": ("месяц", 30),
-        "monthly": ("месяц", 30),
-        "квартал": ("квартал", 90),
-        "quarter": ("квартал", 90),
-        "quarterly": ("квартал", 90),
-        "год": ("год", 365),
-        "year": ("год", 365),
-        "yearly": ("год", 365),
-    }
 
     if period.isdigit():
         days = int(period)
         return now - timedelta(days=days), f"{days} дн."
 
-    if period not in aliases:
-        raise ValueError(period)
+    if period in ("day", "daily", "день", "сутки"):
+        return now - timedelta(days=1), "день"
 
-    label, days = aliases[period]
-    return now - timedelta(days=days), label
+    if period in ("week", "weekly", "неделя"):
+        return now - timedelta(days=7), "неделю"
+
+    if period in ("month", "monthly", "месяц"):
+        since = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        return since, "месяц"
+
+    if period in ("quarter", "quarterly", "квартал"):
+        quarter_start_month = 3 * ((now.month - 1) // 3) + 1
+        since = now.replace(month=quarter_start_month, day=1, hour=0, minute=0, second=0, microsecond=0)
+        return since, "квартал"
+
+    if period in ("year", "yearly", "год"):
+        since = now.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+        return since, "год"
+
+    raise ValueError(period)
 
 
 def extract_urls(text: str | None) -> list[str]:
@@ -338,9 +337,7 @@ async def show_choice_menu(
     await callback.message.answer(text, attachments=[builder.as_markup()])
 
 
-async def activity_rating_command_with_period(event: MessageCreated, period: str, skip_admin: bool = False):
-    if not skip_admin and not await require_admin(event):
-        return
+async def activity_rating_command_with_period(event: MessageCreated, period: str):
     try:
         since, period_label = parse_report_period(period)
     except ValueError:
@@ -361,9 +358,7 @@ async def activity_rating_command_with_period(event: MessageCreated, period: str
     await event.message.answer("\n".join(lines))
 
 
-async def critical_summary_command_with_period(event: MessageCreated, period: str, skip_admin: bool = False):
-    if not skip_admin and not await require_admin(event):
-        return
+async def critical_summary_command_with_period(event: MessageCreated, period: str):
     try:
         since, period_label = parse_report_period(period)
     except ValueError:
@@ -491,10 +486,8 @@ def setup_handlers(dp: Dispatcher):
         callback_data = callback.callback.payload
         message_event = callback_as_message_created(callback)
 
-        # Проверка прав через from_user
         from_user = getattr(callback, "from_user", None)
-        cb_user_id = getattr(from_user, "user_id", None)
-        if not cb_user_id or cb_user_id not in Config.ADMIN_ID_LIST:
+        if not from_user or getattr(from_user, "user_id", None) not in Config.ADMIN_ID_LIST:
             await callback.message.answer("Access denied.")
             return
 
@@ -761,7 +754,7 @@ def setup_handlers(dp: Dispatcher):
                 "act_day": "day", "act_week": "week", "act_month": "month",
                 "act_quarter": "quarter", "act_year": "year",
             }
-            await activity_rating_command_with_period(message_event, period_map[callback_data], skip_admin=True)
+            await activity_rating_command_with_period(message_event, period_map[callback_data])
 
         # === CALLBACK: аналитика (критические ситуации) ===
         elif callback_data in ("crit_day", "crit_week", "crit_month", "crit_quarter", "crit_year"):
@@ -769,7 +762,7 @@ def setup_handlers(dp: Dispatcher):
                 "crit_day": "day", "crit_week": "week", "crit_month": "month",
                 "crit_quarter": "quarter", "crit_year": "year",
             }
-            await critical_summary_command_with_period(message_event, period_map[callback_data], skip_admin=True)
+            await critical_summary_command_with_period(message_event, period_map[callback_data])
 
         # === УПРАВЛЕНИЕ ===
         elif callback_data == "menu_management":
@@ -840,11 +833,11 @@ def setup_handlers(dp: Dispatcher):
             await callback.message.answer("Система:", attachments=[builder.as_markup()])
 
         elif callback_data == "bot_access_report_cmd":
-            await bot_access_report_command(message_event, skip_admin=True)
+            await bot_access_report_command(message_event)
         elif callback_data == "load_addresses_cmd":
-            await load_addresses(message_event, skip_admin=True)
+            await load_addresses(message_event)
         elif callback_data == "load_chats_in_excel":
-            await load_chats(message_event, skip_admin=True)
+            await load_chats(message_event)
 
         # === ОБЩИЕ КНОПКИ ===
         elif callback_data == "menu_back":
@@ -862,11 +855,11 @@ def setup_handlers(dp: Dispatcher):
         elif callback_data == "chats_and_channels_load":
             await get_all_chats_and_channels(message_event)
         elif callback_data == "get_users_list":
-            await get_users_list_to_bd(message_event, skip_admin=True)
+            await get_users_list_to_bd(message_event)
         elif callback_data == "send_bd":
-            await send_bd_to_email(message_event, skip_admin=True)
+            await send_bd_to_email(message_event)
         elif callback_data == "diagnostics":
-            await show_diagnostics(message_event, skip_admin_check=True)
+            await show_diagnostics(message_event)
         else:
             await callback.message.answer(f"Неизвестная команда: {callback_data}")
 
@@ -905,10 +898,7 @@ def setup_handlers(dp: Dispatcher):
         except Exception as e:
             await event.message.answer(f"Ошибка: {e}")
 
-    async def show_diagnostics(event: MessageCreated, skip_admin_check: bool = False):
-        if not skip_admin_check and not await require_admin(event):
-            return
-
+    async def show_diagnostics(event: MessageCreated):
         chat_ids = db.get_chat_ids()
         chats_count = db.count_chats()
         channels_count = db.count_channels()
@@ -950,9 +940,6 @@ def setup_handlers(dp: Dispatcher):
         await event.message.answer(message)
 
     async def show_chat_check(event: MessageCreated, chat_id: int):
-        if not await require_admin(event):
-            return
-
         info = db.get_chat_info(chat_id)
         try:
             bot_is_admin = await is_admin(event.bot, chat_id)
@@ -982,10 +969,14 @@ def setup_handlers(dp: Dispatcher):
 
     @dp.message_created(Command('diagnostics'))
     async def diagnostics_command(event: MessageCreated):
+        if not await require_admin(event):
+            return
         await show_diagnostics(event)
 
     @dp.message_created(Command('check_chat'))
     async def check_chat_command(event: MessageCreated):
+        if not await require_admin(event):
+            return
         args = command_args(event)
         try:
             chat_id = int(args)
@@ -999,7 +990,6 @@ def setup_handlers(dp: Dispatcher):
     async def send_test_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         args = command_args(event)
         parts = args.split(maxsplit=1)
         if len(parts) < 2:
@@ -1023,7 +1013,6 @@ def setup_handlers(dp: Dispatcher):
     async def badwords_count_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         from services.bad_words import HAS_MORPH
         morph_info = ""
         if HAS_MORPH:
@@ -1041,7 +1030,6 @@ def setup_handlers(dp: Dispatcher):
     async def badwords_reload_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         count = reload_bad_words()
         await event.message.answer(f"Список перечитан. Слов загружено: {count}")
 
@@ -1049,7 +1037,6 @@ def setup_handlers(dp: Dispatcher):
     async def badwords_add_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         word = command_args(event)
         if not word:
             await event.message.answer("Укажите слово: /badwords_add слово")
@@ -1064,7 +1051,6 @@ def setup_handlers(dp: Dispatcher):
     async def badwords_remove_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         word = command_args(event)
         if not word:
             await event.message.answer("Укажите слово: /badwords_remove слово")
@@ -1079,7 +1065,6 @@ def setup_handlers(dp: Dispatcher):
     async def badwords_test_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         text = command_args(event)
         if not text:
             await event.message.answer("Укажите текст: /badwords_test текст")
@@ -1099,7 +1084,6 @@ def setup_handlers(dp: Dispatcher):
     async def badwords_morph_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         from services.bad_words import HAS_MORPH
         if not HAS_MORPH:
             await event.message.answer(
@@ -1134,7 +1118,6 @@ def setup_handlers(dp: Dispatcher):
     async def moderation_logs_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         rows = db.get_recent_moderation_logs(10)
         if not rows:
             await event.message.answer("Журнал модерации пуст.")
@@ -1154,7 +1137,6 @@ def setup_handlers(dp: Dispatcher):
     async def activity_rating_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         try:
             since, period_label = parse_report_period(command_args(event))
         except ValueError:
@@ -1184,7 +1166,6 @@ def setup_handlers(dp: Dispatcher):
     async def critical_summary_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         try:
             since, period_label = parse_report_period(command_args(event))
         except ValueError:
@@ -1222,7 +1203,6 @@ def setup_handlers(dp: Dispatcher):
     async def critical_keywords_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         if not CRITICAL_KEYWORDS:
             await event.message.answer("Список критических ключевых слов пуст.")
             return
@@ -1235,7 +1215,6 @@ def setup_handlers(dp: Dispatcher):
     async def critical_add_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         keyword = command_args(event)
         if not keyword:
             await event.message.answer("Формат: /critical_add течет")
@@ -1252,7 +1231,6 @@ def setup_handlers(dp: Dispatcher):
     async def critical_remove_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         keyword = command_args(event)
         if not keyword:
             await event.message.answer("Формат: /critical_remove течет")
@@ -1269,7 +1247,6 @@ def setup_handlers(dp: Dispatcher):
     async def critical_reload_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         count = reload_critical_keywords()
         await event.message.answer(f"Критические ключевые слова перечитаны. Загружено: {count}")
 
@@ -1277,7 +1254,6 @@ def setup_handlers(dp: Dispatcher):
     async def publication_add_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         parts = command_args(event).split(maxsplit=2)
         if len(parts) < 2 or parts[0] not in {"uk", "rso", "auto"}:
             await event.message.answer("Формат: /publication_add uk|rso https://... название")
@@ -1303,7 +1279,6 @@ def setup_handlers(dp: Dispatcher):
     async def publication_links_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         try:
             since, period_label = parse_report_period(command_args(event))
         except ValueError:
@@ -1353,7 +1328,6 @@ def setup_handlers(dp: Dispatcher):
     async def send_area_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         args = command_args(event)
         if "|" in args:
             area, text_for_send = [part.strip() for part in args.split("|", 1)]
@@ -1380,7 +1354,6 @@ def setup_handlers(dp: Dispatcher):
     async def send_district_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         parts = [part.strip() for part in command_args(event).split("|", 2)]
         if len(parts) < 3 or not all(parts):
             await event.message.answer(
@@ -1401,7 +1374,6 @@ def setup_handlers(dp: Dispatcher):
     async def send_address_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         parts = [part.strip() for part in command_args(event).split("|", 1)]
         if len(parts) < 2 or not all(parts):
             await event.message.answer("Формат: /send_address ул. Ленина, 1 | текст")
@@ -1420,7 +1392,6 @@ def setup_handlers(dp: Dispatcher):
     async def send_list_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         text_for_send = command_args(event)
         if not text_for_send:
             await event.message.answer("Формат: /send_list текст рассылки")
@@ -1448,7 +1419,6 @@ def setup_handlers(dp: Dispatcher):
     async def send_from_excel_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         args = command_args(event)
         parts = args.split(maxsplit=1)
         if len(parts) < 2:
@@ -1497,7 +1467,6 @@ def setup_handlers(dp: Dispatcher):
     async def schedule_post_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         args = command_args(event)
         try:
             target_type, publish_at, text, target_filter = parse_schedule_command(args)
@@ -1535,7 +1504,6 @@ def setup_handlers(dp: Dispatcher):
     async def scheduled_posts_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         rows = db.get_recent_scheduled_posts(limit=10)
         if not rows:
             await event.message.answer("Отложенных публикаций пока нет.")
@@ -1558,7 +1526,6 @@ def setup_handlers(dp: Dispatcher):
     async def cancel_scheduled_post_command(event: MessageCreated):
         if not await require_admin(event):
             return
-
         try:
             post_id = int(command_args(event))
         except ValueError:
@@ -1574,10 +1541,9 @@ def setup_handlers(dp: Dispatcher):
             )
 
     @dp.message_created(Command('bot_access_report'))
-    async def bot_access_report_command(event: MessageCreated, skip_admin: bool = False):
-        if not skip_admin and not await require_admin(event):
+    async def bot_access_report_command(event: MessageCreated):
+        if not await require_admin(event):
             return
-
         chats = db.get_loaded_chats()
         if not chats:
             await event.message.answer("Список чатов пуст. Сначала загрузите /load_chats.")
@@ -1832,10 +1798,7 @@ def setup_handlers(dp: Dispatcher):
 
     #<-----------Обработчик нажатия кнопки "Выгрузка данных"-------------->
 
-    async def send_bd_to_email(event: MessageCreated, skip_admin: bool = False):
-        if not skip_admin and not await require_admin(event):
-            return
-
+    async def send_bd_to_email(event: MessageCreated):
         export_and_send()
         await event.message.answer('Выгрузка данных направлена на почту')
         file_path = "database_report.xlsx"
@@ -1850,11 +1813,8 @@ def setup_handlers(dp: Dispatcher):
 
     #<-----------Обработчик нажатия кнопки "Загрузка списка пользователей"-------------->
 
-    async def get_users_list_to_bd(event: MessageCreated, skip_admin: bool = False):
+    async def get_users_list_to_bd(event: MessageCreated):
         """ Получаем список пользователей только из каналов """
-        if not skip_admin and not await require_admin(event):
-            return
-
         chat_ids = db.get_chat_ids_by_title_no_keyword("Министерство")
         await save_chat_members_in_channels(
             bot=event.bot,
@@ -1962,9 +1922,9 @@ def setup_handlers(dp: Dispatcher):
                 except Exception as e:
                     logger.error(f"Ошибка отправки уведомления: {e}")
 
-        # === Ниже — функции только для мониторинговых чатов (из БД) ===
+        # === Автосбор ссылок только из каналов/чатов УК и РСО ===
         source_info = db.get_known_source_info(chat_id)
-        if source_info:
+        if source_info and source_info["source_type"] in ("uk", "rso"):
             for url in extract_urls(text):
                 db.save_publication_link(
                     publication_url=url,
@@ -1995,20 +1955,18 @@ def setup_handlers(dp: Dispatcher):
 
     #Загружаем чаты в базу данных из excel файла
     @dp.message_created(Command('load_chats'))
-    async def load_chats(event: MessageCreated, skip_admin: bool = False):
-        if not skip_admin and not await require_admin(event):
+    async def load_chats(event: MessageCreated):
+        if not await require_admin(event):
             return
-
         excel_path = Path(__file__).resolve().parents[1] / "chats_list.xlsx"
         db.load_chats_from_excel(str(excel_path))
 
         await event.message.answer("Чаты успешно загружены в Базу данных")
 
     @dp.message_created(Command('load_addresses'))
-    async def load_addresses(event: MessageCreated, skip_admin: bool = False):
-        if not skip_admin and not await require_admin(event):
+    async def load_addresses(event: MessageCreated):
+        if not await require_admin(event):
             return
-
         excel_path = Path(__file__).resolve().parents[1] / "addresses_list.xlsx"
         result = db.load_chat_addresses_from_excel(str(excel_path))
         await event.message.answer(
@@ -2202,22 +2160,48 @@ def setup_handlers(dp: Dispatcher):
             await context.clear()
             await event.message.answer("Отменено. /start — главное меню")
             return
+        await context.update_data(sched_text=event.message.body.text)
+        await context.set_state(ScheduleState.waiting_for_attachments)
+        await event.message.answer(
+            "Приложите фото/видео (если есть).\n"
+            "Или отправьте /skip, чтобы пропустить этот шаг."
+        )
+
+    @dp.message_created(F.message.body.attachments, ScheduleState.waiting_for_attachments)
+    async def sched_get_attachments(event: MessageCreated, context: MemoryContext):
+        await save_broadcast_attachments(event, context, "sched_attachments")
+        await _finalize_create_scheduled_post(event, context)
+
+    @dp.message_created(Command('skip'), ScheduleState.waiting_for_attachments)
+    async def sched_skip_attachments(event: MessageCreated, context: MemoryContext):
+        await _finalize_create_scheduled_post(event, context)
+
+    async def _finalize_create_scheduled_post(event: MessageCreated, context: MemoryContext):
         data = await context.get_data()
         target_type = data.get("sched_target_type", "chats")
-        publish_at = datetime.strptime(data["sched_publish_at"], "%Y-%m-%d %H:%M")
-        text = event.message.body.text
+        target_filter = data.get("sched_target_filter")
+        publish_at_str = data.get("sched_publish_at") or data.get("sched_area_dt")
+        publish_at = datetime.strptime(publish_at_str, "%Y-%m-%d %H:%M")
+        text = data.get("sched_text", "")
+        raw_attachments = data.get("sched_attachments", [])
+        attachments = serialize_attachments(raw_attachments)
         sender = getattr(event.message, "sender", None)
         await context.clear()
         post_id = db.create_scheduled_post(
             target_type=target_type,
+            target_filter=target_filter,
             publish_at=publish_at,
             text=text,
-            attachments=[],
+            attachments=attachments,
             created_by=getattr(sender, "user_id", None),
         )
         if post_id:
             await event.message.answer(
-                f"Отложенный пост создан:\nID: {post_id}\nЦель: {target_type}\nДата: {publish_at:%Y-%m-%d %H:%M}"
+                f"Отложенный пост создан:\n"
+                f"ID: {post_id}\n"
+                f"Цель: {target_type}\n"
+                f"Дата: {publish_at:%Y-%m-%d %H:%M}\n"
+                f"Вложений: {len(attachments)}"
             )
         else:
             await event.message.answer("Не удалось создать отложенный пост.")
@@ -2255,26 +2239,21 @@ def setup_handlers(dp: Dispatcher):
             await context.clear()
             await event.message.answer("Отменено. /start — главное меню")
             return
-        data = await context.get_data()
-        area = data.get("sched_area", "")
-        publish_at = datetime.strptime(data["sched_area_dt"], "%Y-%m-%d %H:%M")
-        text = event.message.body.text
-        sender = getattr(event.message, "sender", None)
-        await context.clear()
-        post_id = db.create_scheduled_post(
-            target_type="area",
-            target_filter={"area": area},
-            publish_at=publish_at,
-            text=text,
-            attachments=[],
-            created_by=getattr(sender, "user_id", None),
+        await context.update_data(sched_text=event.message.body.text)
+        await context.set_state(ScheduleAreaState.waiting_for_attachments)
+        await event.message.answer(
+            "Приложите фото/видео (если есть).\n"
+            "Или отправьте /skip, чтобы пропустить этот шаг."
         )
-        if post_id:
-            await event.message.answer(
-                f"Отложенный пост создан:\nID: {post_id}\nРайон: {area}\nДата: {publish_at:%Y-%m-%d %H:%M}"
-            )
-        else:
-            await event.message.answer("Не удалось создать отложенный пост.")
+
+    @dp.message_created(F.message.body.attachments, ScheduleAreaState.waiting_for_attachments)
+    async def sched_area_get_attachments(event: MessageCreated, context: MemoryContext):
+        await save_broadcast_attachments(event, context, "sched_attachments")
+        await _finalize_create_scheduled_post(event, context)
+
+    @dp.message_created(Command('skip'), ScheduleAreaState.waiting_for_attachments)
+    async def sched_area_skip_attachments(event: MessageCreated, context: MemoryContext):
+        await _finalize_create_scheduled_post(event, context)
 
     # === STATE-ОБРАБОТЧИКИ: Отмена поста ===
     @dp.message_created(CancelScheduleState.waiting_for_id)
