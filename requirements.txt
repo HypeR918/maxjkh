@@ -10,3 +10,4 @@ psycopg2-binary==2.9.11
 alembic==1.18.3
 requests==2.32.5
 pymorphy2==0.9.1
+setuptools==75.8.2

@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.git/
+.mimocode/
+app.log
+*.log
+.venv
+.venv/
+venv/
+venv
+restore/
+Restore/
+*.xlsx
+.dockerignore
+.gitignore

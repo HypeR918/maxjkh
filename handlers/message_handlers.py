@@ -104,6 +104,7 @@ class GetMembersState(StatesGroup):
 
 class BroadcastAreaState(StatesGroup):
     waiting_for_area = State()
+    waiting_for_text = State()
 
 class BroadcastDistrictState(StatesGroup):
     waiting_for_district = State()
