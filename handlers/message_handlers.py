@@ -338,8 +338,8 @@ async def show_choice_menu(
     await callback.message.answer(text, attachments=[builder.as_markup()])
 
 
-async def activity_rating_command_with_period(event: MessageCreated, period: str):
-    if not await require_admin(event):
+async def activity_rating_command_with_period(event: MessageCreated, period: str, skip_admin: bool = False):
+    if not skip_admin and not await require_admin(event):
         return
     try:
         since, period_label = parse_report_period(period)
@@ -361,8 +361,8 @@ async def activity_rating_command_with_period(event: MessageCreated, period: str
     await event.message.answer("\n".join(lines))
 
 
-async def critical_summary_command_with_period(event: MessageCreated, period: str):
-    if not await require_admin(event):
+async def critical_summary_command_with_period(event: MessageCreated, period: str, skip_admin: bool = False):
+    if not skip_admin and not await require_admin(event):
         return
     try:
         since, period_label = parse_report_period(period)
@@ -490,6 +490,13 @@ def setup_handlers(dp: Dispatcher):
     async def handle_callback(callback: MessageCallback, context: MemoryContext):
         callback_data = callback.callback.payload
         message_event = callback_as_message_created(callback)
+
+        # Единая проверка прав для всех callback
+        cb_sender = getattr(callback.message, "sender", None)
+        cb_user_id = getattr(cb_sender, "user_id", None)
+        if not cb_user_id or cb_user_id not in Config.ADMIN_ID_LIST:
+            await callback.message.answer("Access denied.")
+            return
 
         # === ГЛАВНОЕ МЕНЮ ===
         if callback_data == "menu_broadcast":
@@ -754,7 +761,7 @@ def setup_handlers(dp: Dispatcher):
                 "act_day": "day", "act_week": "week", "act_month": "month",
                 "act_quarter": "quarter", "act_year": "year",
             }
-            await activity_rating_command_with_period(message_event, period_map[callback_data])
+            await activity_rating_command_with_period(message_event, period_map[callback_data], skip_admin=True)
 
         # === CALLBACK: аналитика (критические ситуации) ===
         elif callback_data in ("crit_day", "crit_week", "crit_month", "crit_quarter", "crit_year"):
@@ -762,7 +769,7 @@ def setup_handlers(dp: Dispatcher):
                 "crit_day": "day", "crit_week": "week", "crit_month": "month",
                 "crit_quarter": "quarter", "crit_year": "year",
             }
-            await critical_summary_command_with_period(message_event, period_map[callback_data])
+            await critical_summary_command_with_period(message_event, period_map[callback_data], skip_admin=True)
 
         # === УПРАВЛЕНИЕ ===
         elif callback_data == "menu_management":
@@ -833,9 +840,11 @@ def setup_handlers(dp: Dispatcher):
             await callback.message.answer("Система:", attachments=[builder.as_markup()])
 
         elif callback_data == "bot_access_report_cmd":
-            await bot_access_report_command(message_event)
+            await bot_access_report_command(message_event, skip_admin=True)
         elif callback_data == "load_addresses_cmd":
-            await load_addresses(message_event)
+            await load_addresses(message_event, skip_admin=True)
+        elif callback_data == "load_chats_in_excel":
+            await load_chats(message_event, skip_admin=True)
 
         # === ОБЩИЕ КНОПКИ ===
         elif callback_data == "menu_back":
@@ -853,9 +862,9 @@ def setup_handlers(dp: Dispatcher):
         elif callback_data == "chats_and_channels_load":
             await get_all_chats_and_channels(message_event)
         elif callback_data == "get_users_list":
-            await get_users_list_to_bd(message_event)
+            await get_users_list_to_bd(message_event, skip_admin=True)
         elif callback_data == "send_bd":
-            await send_bd_to_email(message_event)
+            await send_bd_to_email(message_event, skip_admin=True)
         elif callback_data == "diagnostics":
             await show_diagnostics(message_event, skip_admin_check=True)
         else:
@@ -1565,8 +1574,8 @@ def setup_handlers(dp: Dispatcher):
             )
 
     @dp.message_created(Command('bot_access_report'))
-    async def bot_access_report_command(event: MessageCreated):
-        if not await require_admin(event):
+    async def bot_access_report_command(event: MessageCreated, skip_admin: bool = False):
+        if not skip_admin and not await require_admin(event):
             return
 
         chats = db.get_loaded_chats()
@@ -1823,8 +1832,8 @@ def setup_handlers(dp: Dispatcher):
 
     #<-----------Обработчик нажатия кнопки "Выгрузка данных"-------------->
 
-    async def send_bd_to_email(event: MessageCreated):
-        if not await require_admin(event):
+    async def send_bd_to_email(event: MessageCreated, skip_admin: bool = False):
+        if not skip_admin and not await require_admin(event):
             return
 
         export_and_send()
@@ -1841,9 +1850,9 @@ def setup_handlers(dp: Dispatcher):
 
     #<-----------Обработчик нажатия кнопки "Загрузка списка пользователей"-------------->
 
-    async def get_users_list_to_bd(event: MessageCreated):
+    async def get_users_list_to_bd(event: MessageCreated, skip_admin: bool = False):
         """ Получаем список пользователей только из каналов """
-        if not await require_admin(event):
+        if not skip_admin and not await require_admin(event):
             return
 
         chat_ids = db.get_chat_ids_by_title_no_keyword("Министерство")
@@ -1986,8 +1995,8 @@ def setup_handlers(dp: Dispatcher):
 
     #Загружаем чаты в базу данных из excel файла
     @dp.message_created(Command('load_chats'))
-    async def load_chats(event: MessageCreated):
-        if not await require_admin(event):
+    async def load_chats(event: MessageCreated, skip_admin: bool = False):
+        if not skip_admin and not await require_admin(event):
             return
 
         excel_path = Path(__file__).resolve().parents[1] / "chats_list.xlsx"
@@ -1996,8 +2005,8 @@ def setup_handlers(dp: Dispatcher):
         await event.message.answer("Чаты успешно загружены в Базу данных")
 
     @dp.message_created(Command('load_addresses'))
-    async def load_addresses(event: MessageCreated):
-        if not await require_admin(event):
+    async def load_addresses(event: MessageCreated, skip_admin: bool = False):
+        if not skip_admin and not await require_admin(event):
             return
 
         excel_path = Path(__file__).resolve().parents[1] / "addresses_list.xlsx"
