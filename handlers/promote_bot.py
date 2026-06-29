@@ -43,9 +43,18 @@ def setup_promote_bot_handlers(dp, db, require_admin):
             )
             return
 
+        try:
+            user_id = int(user_id)
+        except (TypeError, ValueError):
+            await event.message.answer(
+                "ID должен быть числом.\n"
+                "Для отмены /cancel"
+            )
+            return
+
         await context.clear()
 
-        if user_id in Config.ADMIN_ID_LIST:
+        if Config.is_admin(user_id):
             await event.message.answer(
                 f"Пользователь {user_id} уже является администратором."
             )

@@ -312,7 +312,7 @@ def command_args(event: MessageCreated) -> str:
 
 def sender_is_admin(event: MessageCreated) -> bool:
     sender = getattr(event.message, "sender", None)
-    return bool(sender and sender.user_id in Config.ADMIN_ID_LIST)
+    return bool(sender and Config.is_admin(sender.user_id))
 
 
 def callback_as_message_created(callback: MessageCallback) -> MessageCreated:
@@ -459,7 +459,7 @@ def setup_handlers(dp: Dispatcher):
     @dp.message_created(Command('start'))
     async def show_main_menu(event: MessageCreated):
         user_id = event.message.sender.user_id
-        if user_id not in Config.ADMIN_ID_LIST:
+        if not Config.is_admin(user_id):
             await event.message.answer(
                 f"{event.message.sender.first_name}\n"
                 "Доступ к чат-боту запрещен.\n"
@@ -487,7 +487,7 @@ def setup_handlers(dp: Dispatcher):
         message_event = callback_as_message_created(callback)
 
         from_user = getattr(callback, "from_user", None)
-        if not from_user or getattr(from_user, "user_id", None) not in Config.ADMIN_ID_LIST:
+        if not from_user or not Config.is_admin(getattr(from_user, "user_id", None)):
             await callback.message.answer("Access denied.")
             return
 

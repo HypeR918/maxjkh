@@ -33,6 +33,13 @@ class Config:
     LIST_TO_ADD_TO_CHATS = {144488025,83488013} #список ID пользователей для добавления в чаты через запятую
     LIST_TO_ADD_TO_CHANNELS = {144488025,83488013} #список ID пользователей для добавления в каналы через запятую
 
+    @staticmethod
+    def is_admin(user_id) -> bool:
+        try:
+            return int(user_id) in Config.ADMIN_ID_LIST
+        except (TypeError, ValueError):
+            return False
+
 
     DB_USER = os.getenv("DB_USER")
     DB_PASSWORD = os.getenv("DB_PASSWORD")
