@@ -5,7 +5,7 @@ from sqlalchemy import text
 
 from db.database import (
     Base,
-    engine,
+    Database,
     Chat,
     Channels,
     Message,
@@ -37,6 +37,10 @@ SHEETS = [
 ]
 
 JSON_COLUMNS = {"attachments", "target_filter"}
+
+# Создаём один экземпляр Database и берём его engine
+db = Database()
+engine = db.engine
 
 
 def _parse_value(key, value):
