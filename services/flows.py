@@ -70,9 +70,9 @@ async def finalize_broadcast_flow(
         text_for_send = ""
 
     try:
-        sender = getattr(event.message, "sender", None)
-        if not sender:
-            logger.warning("No sender in broadcast flow (chat_id=%s)", event.chat_id)
+        from_user = getattr(event, "from_user", None)
+        if not from_user:
+            logger.warning("No from_user in broadcast flow (chat_id=%s)", event.chat_id)
             await event.message.answer("Cannot determine sender. Access denied.")
             return
 
@@ -80,9 +80,9 @@ async def finalize_broadcast_flow(
             return
 
         chat_id = event.chat.chat_id
-        user_id = sender.user_id
-        user_name = sender.first_name or "None"
-        user_surname = sender.last_name or "None"
+        user_id = getattr(from_user, "user_id", None)
+        user_name = getattr(from_user, "first_name", None) or "None"
+        user_surname = getattr(from_user, "last_name", None) or "None"
 
         db.save_message(chat_id, user_id, user_name, user_surname, text_for_send, attachments)
         await event.message.answer("Broadcast started...")
@@ -124,9 +124,9 @@ async def add_users_to_targets(
     user_ids: Iterable[int],
     targets: Iterable[tuple[str, TargetGetter]],
 ) -> None:
-    sender = getattr(event.message, "sender", None)
-    if not sender:
-        logger.warning("No sender in add-users flow (chat_id=%s)", event.chat_id)
+    from_user = getattr(event, "from_user", None)
+    if not from_user:
+        logger.warning("No from_user in add-users flow (chat_id=%s)", event.chat_id)
         await event.message.answer("Cannot determine sender. Access denied.")
         return
 

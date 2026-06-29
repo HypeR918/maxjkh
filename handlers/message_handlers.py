@@ -311,8 +311,8 @@ def command_args(event: MessageCreated) -> str:
 
 
 def sender_is_admin(event: MessageCreated) -> bool:
-    sender = getattr(event.message, "sender", None)
-    return bool(sender and Config.is_admin(sender.user_id))
+    from_user = getattr(event, "from_user", None)
+    return bool(from_user and Config.is_admin(getattr(from_user, "user_id", None)))
 
 
 def callback_as_message_created(callback: MessageCallback) -> MessageCreated:
@@ -321,6 +321,7 @@ def callback_as_message_created(callback: MessageCallback) -> MessageCreated:
         timestamp=callback.timestamp,
         message=callback.message,
         bot=callback.bot,
+        from_user=getattr(callback, "from_user", None),
     )
 
 
@@ -383,8 +384,8 @@ async def critical_summary_command_with_period(event: MessageCreated, period: st
 
 
 async def require_admin(event: MessageCreated) -> bool:
-    sender = getattr(event.message, "sender", None)
-    user_id = getattr(sender, "user_id", None)
+    from_user = getattr(event, "from_user", None)
+    user_id = getattr(from_user, "user_id", None)
     if sender_is_admin(event):
         return True
 
@@ -458,10 +459,11 @@ def setup_handlers(dp: Dispatcher):
     #При вводе команды /start запускаем меню
     @dp.message_created(Command('start'))
     async def show_main_menu(event: MessageCreated):
-        user_id = event.message.sender.user_id
+        from_user = getattr(event, "from_user", None) or getattr(event.message, "sender", None)
+        user_id = getattr(from_user, "user_id", None)
         if not Config.is_admin(user_id):
             await event.message.answer(
-                f"{event.message.sender.first_name}\n"
+                f"{getattr(from_user, 'first_name', '')}\n"
                 "Доступ к чат-боту запрещен.\n"
                 "У вас недостаточно прав!"
             )
@@ -1803,7 +1805,8 @@ def setup_handlers(dp: Dispatcher):
         await event.message.answer('Выгрузка данных направлена на почту')
         file_path = "database_report.xlsx"
         media = InputMedia(path=file_path)
-        user_id = event.message.sender.user_id
+        from_user = getattr(event, "from_user", None) or getattr(event.message, "sender", None)
+        user_id = getattr(from_user, "user_id", None)
         await event.bot.send_message(
                         user_id=user_id,
                         attachments=[media]
