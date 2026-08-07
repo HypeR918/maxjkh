@@ -31,10 +31,25 @@ async def keepalive_task(bot):
 async def main():
     background_tasks = []
     try:
-        logger.info("Запуск бота...")
+        Config.validate_runtime()
+        logger.info("Запуск бота. transport=%s", Config.BOT_TRANSPORT)
         background_tasks.append(asyncio.create_task(keepalive_task(bot)))
         background_tasks.append(asyncio.create_task(scheduled_posts_worker(bot, db)))
-        await dp.start_polling(bot)
+
+        if Config.BOT_TRANSPORT == "webhook":
+            logger.info("Регистрация MAX webhook: %s", Config.WEBHOOK_URL)
+            await bot.subscribe_webhook(
+                url=Config.WEBHOOK_URL,
+                secret=Config.WEBHOOK_SECRET,
+            )
+            await dp.handle_webhook(
+                bot=bot,
+                host=Config.WEBHOOK_HOST,
+                port=Config.WEBHOOK_PORT,
+                secret=Config.WEBHOOK_SECRET,
+            )
+        else:
+            await dp.start_polling(bot)
 
     except KeyboardInterrupt:
         logger.info("Бот остановлен пользователем")

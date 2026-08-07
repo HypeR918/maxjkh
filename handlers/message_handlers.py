@@ -23,7 +23,6 @@ from services.get_members import is_admin, save_chat_members_in_channels
 from services.export_and_send import export_and_send
 from services.broadcast import BroadcastReport, broadcast_to_chat_ids
 from services.flows import (
-    add_users_to_targets,
     finalize_broadcast_flow,
     save_broadcast_attachments,
     save_broadcast_text,
@@ -153,11 +152,6 @@ class BadWordsRemoveState(StatesGroup):
 
 class BadWordsTestState(StatesGroup):
     waiting_for_text = State()
-
-class PublicationAddState(StatesGroup):
-    waiting_for_url = State()
-    waiting_for_title = State()
-
 
 handler = colorlog.StreamHandler()
 formatter = colorlog.ColoredFormatter(
@@ -359,6 +353,35 @@ async def activity_rating_command_with_period(event: MessageCreated, period: str
     await event.message.answer("\n".join(lines))
 
 
+async def activity_monitor_command(event: MessageCreated):
+    rows = db.get_activity_monitoring(quiet_hours=24, stale_hours=72)
+    if not rows:
+        await event.message.answer("Нет данных для мониторинга чатов.")
+        return
+    counts = {"online": 0, "quiet": 0, "stale": 0, "never_seen": 0, "bot_missing": 0}
+    for row in rows:
+        counts[row["status"]] = counts.get(row["status"], 0) + 1
+    lines = [
+        "Мониторинг чатов:",
+        f"Всего: {len(rows)}",
+        f"🟢 Активны (<24ч): {counts['online']}",
+        f"🟡 Тишина 24–72ч: {counts['quiet']}",
+        f"🔴 Нет сообщений >72ч: {counts['stale']}",
+        f"⚫ Ещё не видели сообщений: {counts['never_seen']}",
+        f"⛔ Бот отсутствует: {counts['bot_missing']}",
+    ]
+    problematic = [row for row in rows if row["status"] != "online"]
+    if problematic:
+        labels = {"quiet": "🟡", "stale": "🔴", "never_seen": "⚫", "bot_missing": "⛔"}
+        lines.append("\nПервые проблемные чаты:")
+        for row in problematic[:20]:
+            last = row["last_message_at"].strftime("%Y-%m-%d %H:%M") if row["last_message_at"] else "никогда"
+            title = row["title"] or "Без названия"
+            lines.append(f"{labels.get(row['status'], '•')} {title} ({row['chat_id']}) — последнее: {last}")
+    lines.append("\nДля проверки наличия бота и admin-прав используйте «Система → Проверка доступа бота».")
+    await event.message.answer("\n".join(lines))
+
+
 async def critical_summary_command_with_period(event: MessageCreated, period: str):
     try:
         since, period_label = parse_report_period(period)
@@ -474,7 +497,6 @@ def setup_handlers(dp: Dispatcher):
         builder.row(CallbackButton(text="⏰ Планировщик", payload="menu_scheduler"))
         builder.row(CallbackButton(text="📊 Аналитика", payload="menu_analytics"))
         builder.row(CallbackButton(text="🛡 Модерация", payload="menu_moderation"))
-        builder.row(CallbackButton(text="🔗 Публикации", payload="menu_publications"))
         builder.row(CallbackButton(text="⚙️ Управление", payload="menu_management"))
         builder.row(CallbackButton(text="🔧 Система", payload="menu_system"))
         await event.message.answer(
@@ -578,10 +600,14 @@ def setup_handlers(dp: Dispatcher):
         elif callback_data == "menu_analytics":
             builder = InlineKeyboardBuilder()
             builder.row(CallbackButton(text="📈 Рейтинг активности", payload="menu_analytics_activity"))
+            builder.row(CallbackButton(text="🩺 Мониторинг чатов", payload="menu_analytics_monitoring"))
             builder.row(CallbackButton(text="🚨 Критические ситуации", payload="menu_analytics_critical"))
             builder.row(CallbackButton(text="◀️ Назад", payload="menu_back"))
             await callback.message.delete()
             await callback.message.answer("Аналитика:\nВыберите раздел:", attachments=[builder.as_markup()])
+
+        elif callback_data == "menu_analytics_monitoring":
+            await activity_monitor_command(message_event)
 
         elif callback_data == "menu_analytics_activity":
             builder = InlineKeyboardBuilder()
@@ -679,25 +705,6 @@ def setup_handlers(dp: Dispatcher):
         elif callback_data == "menu_badwords_morph":
             await badwords_morph_command(message_event)
 
-        # === ПУБЛИКАЦИИ ===
-        elif callback_data == "menu_publications":
-            builder = InlineKeyboardBuilder()
-            builder.row(CallbackButton(text="➕ Добавить ссылку", payload="menu_pub_add"))
-            builder.row(CallbackButton(text="📋 Список ссылок", payload="menu_pub_list"))
-            builder.row(CallbackButton(text="◀️ Назад", payload="menu_back"))
-            await callback.message.delete()
-            await callback.message.answer("Ссылки на публикации UK/RSO:", attachments=[builder.as_markup()])
-
-        elif callback_data == "menu_pub_add":
-            builder = InlineKeyboardBuilder()
-            builder.row(CallbackButton(text="🔗 Ссылка УК", payload="pub_add_uk"))
-            builder.row(CallbackButton(text="🔗 Ссылка РСО", payload="pub_add_rso"))
-            builder.row(CallbackButton(text="◀️ Назад", payload="menu_publications"))
-            await callback.message.delete()
-            await callback.message.answer("Добавление ссылки на публикацию:", attachments=[builder.as_markup()])
-        elif callback_data == "menu_pub_list":
-            await publication_links_command(message_event)
-
         # === НОВЫЕ CALLBACK-ОБРАБОТЧИКИ (рассылка) ===
         elif callback_data == "bc_area":
             await context.set_state(BroadcastAreaState.waiting_for_area)
@@ -713,18 +720,6 @@ def setup_handlers(dp: Dispatcher):
             await context.set_state(BroadcastAddressState.waiting_for_address)
             await callback.message.delete()
             await callback.message.answer("Введите адрес (например: ул. Ленина, 1):")
-
-        elif callback_data == "pub_add_uk":
-            await context.set_state(PublicationAddState.waiting_for_url)
-            await context.update_data(pub_source_type="uk")
-            await callback.message.delete()
-            await callback.message.answer("Введите URL ссылки УК:")
-
-        elif callback_data == "pub_add_rso":
-            await context.set_state(PublicationAddState.waiting_for_url)
-            await context.update_data(pub_source_type="rso")
-            await callback.message.delete()
-            await callback.message.answer("Введите URL ссылки РСО:")
 
         # === CALLBACK: планировщик (выбор цели) ===
         elif callback_data == "sched_chats":
@@ -771,7 +766,6 @@ def setup_handlers(dp: Dispatcher):
             builder = InlineKeyboardBuilder()
             builder.row(CallbackButton(text="📊 Информация по чатам", payload="chats_and_channels_load"))
             builder.row(CallbackButton(text="👥 Загрузка пользователей", payload="get_users_list"))
-            builder.row(CallbackButton(text="➕ Добавление пользователей", payload="add_users_to_chats_and_channels"))
             builder.row(CallbackButton(text="👑 Назначить админом", payload="promote_bot"))
             builder.row(CallbackButton(text="🆔 ID по контакту", payload="get_user_id"))
             builder.row(CallbackButton(text="📋 Участники чата", payload="get_chat_members"))
@@ -779,22 +773,6 @@ def setup_handlers(dp: Dispatcher):
             await callback.message.delete()
             await callback.message.answer("Управление чатами и пользователями:", attachments=[builder.as_markup()])
 
-        elif callback_data == "add_users_to_chats_and_channels":
-            await show_choice_menu(
-                callback,
-                "Выберите куда добавить пользователей:",
-                [
-                    ("Только в каналы", "add_users_to_channels"),
-                    ("Только в чаты МКД", "add_users_to_chats"),
-                    ("Везде", "add_users_to_all_places"),
-                ],
-            )
-        elif callback_data == "add_users_to_channels":
-            await add_users_to_channels(message_event)
-        elif callback_data == "add_users_to_chats":
-            await add_users_to_chats(message_event)
-        elif callback_data == "add_users_to_all_places":
-            await add_users_to_all_places(message_event)
         elif callback_data == "promote_bot":
             await callback.message.delete()
             await callback.message.answer(
@@ -848,8 +826,7 @@ def setup_handlers(dp: Dispatcher):
             builder.row(CallbackButton(text="⏰ Планировщик", payload="menu_scheduler"))
             builder.row(CallbackButton(text="📊 Аналитика", payload="menu_analytics"))
             builder.row(CallbackButton(text="🛡 Модерация", payload="menu_moderation"))
-            builder.row(CallbackButton(text="🔗 Публикации", payload="menu_publications"))
-            builder.row(CallbackButton(text="⚙️ Управление", payload="menu_management"))
+                builder.row(CallbackButton(text="⚙️ Управление", payload="menu_management"))
             builder.row(CallbackButton(text="🔧 Система", payload="menu_system"))
             await callback.message.delete()
             await callback.message.answer("Панель администратора.\nВыберите раздел:", attachments=[builder.as_markup()])
@@ -1164,6 +1141,12 @@ def setup_handlers(dp: Dispatcher):
             )
         await event.message.answer("\n".join(lines))
 
+    @dp.message_created(Command('activity_monitor'))
+    async def activity_monitor_direct_command(event: MessageCreated):
+        if not await require_admin(event):
+            return
+        await activity_monitor_command(event)
+
     @dp.message_created(Command('critical_summary'))
     async def critical_summary_command(event: MessageCreated):
         if not await require_admin(event):
@@ -1251,57 +1234,6 @@ def setup_handlers(dp: Dispatcher):
             return
         count = reload_critical_keywords()
         await event.message.answer(f"Критические ключевые слова перечитаны. Загружено: {count}")
-
-    @dp.message_created(Command('publication_add'))
-    async def publication_add_command(event: MessageCreated):
-        if not await require_admin(event):
-            return
-        parts = command_args(event).split(maxsplit=2)
-        if len(parts) < 2 or parts[0] not in {"uk", "rso", "auto"}:
-            await event.message.answer("Формат: /publication_add uk|rso https://... название")
-            return
-
-        source_type = parts[0]
-        url = parts[1]
-        title = parts[2] if len(parts) > 2 else None
-        if not extract_urls(url):
-            await event.message.answer("Не вижу корректную ссылку http/https.")
-            return
-
-        if db.save_publication_link(
-            publication_url=url,
-            source_type=source_type,
-            title=title,
-        ):
-            await event.message.answer("Ссылка на публикацию сохранена.")
-        else:
-            await event.message.answer("Не удалось сохранить ссылку.")
-
-    @dp.message_created(Command('publication_links'))
-    async def publication_links_command(event: MessageCreated):
-        if not await require_admin(event):
-            return
-        try:
-            since, period_label = parse_report_period(command_args(event))
-        except ValueError:
-            await event.message.answer(
-                "Период: /publication_links day|week|month|quarter|year"
-            )
-            return
-
-        rows = db.get_publication_links(since=since, limit=20)
-        if not rows:
-            await event.message.answer("За выбранный период ссылок на публикации не найдено.")
-            return
-
-        lines = [f"Ссылки на публикации за {period_label}:"]
-        for row in rows:
-            title = f" | {row['title']}" if row["title"] else ""
-            lines.append(
-                f"- {row['created_at']} | {row['source_type']} | "
-                f"{row['publication_url']}{title}"
-            )
-        await event.message.answer("\n".join(lines))
 
     async def send_to_selected_chats(
         event: MessageCreated,
@@ -1827,51 +1759,6 @@ def setup_handlers(dp: Dispatcher):
         await event.message.answer("Для возврата в меню введите /start")
 
 
-    #<-----------Обработчик нажатия кнопки "Добавление пользователей в каналы"-------------->
-
-    async def add_users_to_channels(event: MessageCreated):
-        await add_users_to_targets(
-            event=event,
-            require_admin=require_admin,
-            user_ids=Config.LIST_TO_ADD_TO_CHANNELS,
-            targets=[
-                ("channels", lambda: db.get_chat_ids_by_title_no_keyword("Министерство")),
-            ],
-        )
-        return
-
-
-    
-    #<-----------Обработчик нажатия кнопки "Добавление пользователей в чаты"-------------->
-
-    async def add_users_to_chats(event: MessageCreated):
-        await add_users_to_targets(
-            event=event,
-            require_admin=require_admin,
-            user_ids=Config.LIST_TO_ADD_TO_CHATS,
-            targets=[
-                ("chats", db.get_chat_ids),
-            ],
-        )
-        return
-
-
-
-    #<-----------Обработчик нажатия кнопки "Добавление пользователей везде"-------------->
-
-    async def add_users_to_all_places(event: MessageCreated):
-        await add_users_to_targets(
-            event=event,
-            require_admin=require_admin,
-            user_ids=Config.LIST_TO_ADD_TO_ALL,
-            targets=[
-                ("chats", db.get_chat_ids),
-                ("channels", lambda: db.get_chat_ids_by_title_no_keyword("Министерство")),
-            ],
-        )
-        return
-
-
     # Проверяем работу бота написание слова test в чате с ботом
     @dp.message_created(F.message.body.text == 'test')
     async def test(event: MessageCreated):
@@ -1901,6 +1788,23 @@ def setup_handlers(dp: Dispatcher):
         chat_id = event.chat.chat_id
         user_id = getattr(sender, "user_id", None)
         message_id = getattr(event.message.body, "mid", None)
+        event_chat_type = (
+            getattr(event.chat, "type", None)
+            or getattr(getattr(event.message, "recipient", None), "chat_type", None)
+        )
+
+        # === АКТИВНОСТЬ ===
+        # Полученный message_created — источник истины, поэтому устаревшие
+        # have_bot/is_active больше не блокируют статистику.
+        if event_chat_type == "chat":
+            db.record_chat_activity(
+                chat_id=chat_id,
+                user_id=user_id,
+                message_id=message_id,
+                text=text,
+                title=getattr(event.chat, "title", None),
+                chat_type="chat",
+            )
 
         # === МОДЕРАЦИЯ: работает в ЛЮБОМ чате, где есть бот ===
         matched = BAD_WORDS_DETECTOR.find(text)
@@ -1924,27 +1828,6 @@ def setup_handlers(dp: Dispatcher):
                     )
                 except Exception as e:
                     logger.error(f"Ошибка отправки уведомления: {e}")
-
-        # === Автосбор ссылок только из каналов/чатов УК и РСО ===
-        source_info = db.get_known_source_info(chat_id)
-        if source_info and source_info["source_type"] in ("uk", "rso"):
-            for url in extract_urls(text):
-                db.save_publication_link(
-                    publication_url=url,
-                    chat_id=chat_id,
-                    source_type=source_info["source_type"],
-                    title=source_info["title"],
-                )
-
-        if not db.is_monitored_chat(chat_id):
-            return
-
-        db.save_chat_activity(
-            chat_id=chat_id,
-            user_id=user_id,
-            message_id=message_id,
-            text=text,
-        )
 
         critical_match = CRITICAL_DETECTOR.find(text)
         if critical_match:
@@ -2335,31 +2218,4 @@ def setup_handlers(dp: Dispatcher):
             await event.message.answer(f"Сработает фильтр.\nСлово: {result.word}\nСпособ: {result.source}")
         else:
             await event.message.answer("Фильтр не сработает.")
-
-    # === STATE-ОБРАБОТЧИКИ: Публикации ===
-    @dp.message_created(PublicationAddState.waiting_for_url)
-    async def pub_add_get_url(event: MessageCreated, context: MemoryContext):
-        if event.message.body.text == "/cancel":
-            await context.clear()
-            await event.message.answer("Отменено. /start — главное меню")
-            return
-        url = event.message.body.text.strip()
-        if not extract_urls(url):
-            await event.message.answer("Не вижу корректную ссылку http/https. Попробуйте ещё раз или /cancel:")
-            return
-        await context.update_data(pub_url=url)
-        await context.set_state(PublicationAddState.waiting_for_title)
-        await event.message.answer("Введите название публикации (или /skip чтобы пропустить):")
-
-    @dp.message_created(PublicationAddState.waiting_for_title)
-    async def pub_add_get_title(event: MessageCreated, context: MemoryContext):
-        data = await context.get_data()
-        url = data.get("pub_url", "")
-        source_type = data.get("pub_source_type", "uk")
-        title = event.message.body.text if event.message.body.text != "/skip" else None
-        await context.clear()
-        if db.save_publication_link(publication_url=url, source_type=source_type, title=title):
-            await event.message.answer("Ссылка на публикацию сохранена.")
-        else:
-            await event.message.answer("Не удалось сохранить ссылку.")
 

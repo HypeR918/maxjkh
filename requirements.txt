@@ -1,4 +1,4 @@
-maxapi==0.9.12
+maxapi==1.2.1
 python-dotenv==1.2.1
 colorlog==6.10.1
 SQLAlchemy==2.0.46

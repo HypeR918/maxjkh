@@ -6,7 +6,7 @@ from urllib.parse import quote_plus
 
 from maxapi.context import StatesGroup, State
 from psycopg2.extensions import JSONB
-from sqlalchemy import create_engine, Column, Integer, BigInteger, String, Boolean, DateTime, ForeignKey, JSON
+from sqlalchemy import create_engine, Column, Integer, BigInteger, String, Boolean, DateTime, ForeignKey, JSON, func
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy import inspect  # Добавляем импорт inspect
@@ -708,6 +708,101 @@ class Database:
         except Exception as e:
             logging.error(f"Ошибка получения источника {chat_id}: {e}")
             return None
+        finally:
+            session.close()
+
+    def record_chat_activity(
+        self,
+        chat_id: int,
+        user_id: int | None,
+        message_id: str | None,
+        text: str | None,
+        title: str | None = None,
+        chat_type: str | None = "chat",
+    ) -> bool:
+        # A real incoming MAX event is authoritative: stale DB flags must not
+        # prevent activity collection.
+        session = self.Session()
+        try:
+            chat = session.query(Chat).filter_by(chat_id=chat_id).first()
+            if not chat:
+                chat = Chat(
+                    chat_id=chat_id,
+                    title=title,
+                    chat_type=chat_type,
+                    have_bot=True,
+                    is_active=True,
+                    status="active",
+                )
+                session.add(chat)
+            else:
+                if title:
+                    chat.title = title
+                if chat_type:
+                    chat.chat_type = chat_type
+                chat.have_bot = True
+                chat.is_active = True
+                chat.status = "active"
+
+            session.add(ChatActivity(
+                chat_id=chat_id,
+                user_id=user_id,
+                message_id=str(message_id) if message_id else None,
+                text_preview=(text or "")[:500],
+            ))
+            session.commit()
+            return True
+        except Exception as e:
+            logging.error(f"Ошибка сохранения активности чата {chat_id}: {e}")
+            session.rollback()
+            return False
+        finally:
+            session.close()
+
+    def get_activity_monitoring(self, quiet_hours: int = 24, stale_hours: int = 72) -> list[dict]:
+        session = self.Session()
+        try:
+            now = datetime.now()
+            quiet_since = now - timedelta(hours=quiet_hours)
+            stale_since = now - timedelta(hours=stale_hours)
+            rows = (
+                session.query(
+                    Chat,
+                    func.max(ChatActivity.created_at).label("last_message_at"),
+                    func.count(ChatActivity.id).label("messages_total"),
+                )
+                .outerjoin(ChatActivity, ChatActivity.chat_id == Chat.chat_id)
+                .filter((Chat.chat_type == "chat") | (Chat.chat_type.is_(None)))
+                .group_by(Chat.id)
+                .all()
+            )
+            result = []
+            for chat, last_message_at, messages_total in rows:
+                if not chat.have_bot:
+                    status = "bot_missing"
+                elif last_message_at is None:
+                    status = "never_seen"
+                elif last_message_at >= quiet_since:
+                    status = "online"
+                elif last_message_at >= stale_since:
+                    status = "quiet"
+                else:
+                    status = "stale"
+                result.append({
+                    "chat_id": chat.chat_id,
+                    "title": chat.title,
+                    "have_bot": chat.have_bot,
+                    "is_active": chat.is_active,
+                    "last_message_at": last_message_at,
+                    "messages_total": int(messages_total or 0),
+                    "status": status,
+                })
+            priority = {"bot_missing": 0, "never_seen": 1, "stale": 2, "quiet": 3, "online": 4}
+            result.sort(key=lambda row: (priority.get(row["status"], 99), row["last_message_at"] or datetime.min))
+            return result
+        except Exception as e:
+            logging.error(f"Ошибка мониторинга активности чатов: {e}")
+            return []
         finally:
             session.close()
 

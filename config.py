@@ -29,10 +29,6 @@ class Config:
     HEADERS={"Authorization": TOKEN, "Content-Type": "application/json"}
 
     ADMIN_ID_LIST = {144488025,83488013} #список ID пользователей-админов (сотрудников) через запятую
-    LIST_TO_ADD_TO_ALL = {144488025,83488013} #список ID пользователей для добавления в чаты и каналы через запятую
-    LIST_TO_ADD_TO_CHATS = {144488025,83488013} #список ID пользователей для добавления в чаты через запятую
-    LIST_TO_ADD_TO_CHANNELS = {144488025,83488013} #список ID пользователей для добавления в каналы через запятую
-
     @staticmethod
     def is_admin(user_id) -> bool:
         try:
@@ -46,3 +42,19 @@ class Config:
     DB_HOST = os.getenv("DB_HOST")
     DB_PORT = os.getenv("DB_PORT")
     DB_NAME = os.getenv("DB_NAME")
+
+    BOT_TRANSPORT = os.getenv("BOT_TRANSPORT", "polling").strip().lower()
+    WEBHOOK_URL = os.getenv("WEBHOOK_URL", "").strip()
+    WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET", "").strip()
+    WEBHOOK_HOST = os.getenv("WEBHOOK_HOST", "127.0.0.1").strip()
+    WEBHOOK_PORT = _get_int_env("WEBHOOK_PORT", 8080)
+
+    @staticmethod
+    def validate_runtime() -> None:
+        if Config.BOT_TRANSPORT not in {"polling", "webhook"}:
+            raise RuntimeError("BOT_TRANSPORT must be 'polling' or 'webhook'")
+        if Config.BOT_TRANSPORT == "webhook":
+            if not Config.WEBHOOK_URL.startswith("https://"):
+                raise RuntimeError("WEBHOOK_URL must be an https:// URL")
+            if len(Config.WEBHOOK_SECRET) < 5:
+                raise RuntimeError("WEBHOOK_SECRET must contain at least 5 characters")
