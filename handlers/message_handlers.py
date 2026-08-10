@@ -1775,71 +1775,6 @@ def setup_handlers(dp: Dispatcher):
         await event.message.answer('Бот готов к работе!')
 
     
-    @dp.message_created()
-    async def moderate_message(event: MessageCreated):
-        """
-        Обработчик сообщений для модерации.
-
-        Удаляет сообщения, содержащие запрещённые слова.
-        """
-        # Пропускаем сообщения без текста (фото, видео и т. д.)
-        if not event.message.body or not event.message.body.text:
-            return
-
-        text = event.message.body.text
-        sender = getattr(event.message, "sender", None)
-        chat_id = event.chat.chat_id
-        user_id = getattr(sender, "user_id", None)
-        message_id = getattr(event.message.body, "mid", None)
-        event_chat_type = (
-            getattr(event.chat, "type", None)
-            or getattr(getattr(event.message, "recipient", None), "chat_type", None)
-        )
-
-        # === АКТИВНОСТЬ ===
-        # Полученный message_created — источник истины, поэтому устаревшие
-        # have_bot/is_active больше не блокируют статистику.
-        if event_chat_type == "chat":
-            db.record_chat_activity(
-                chat_id=chat_id,
-                user_id=user_id,
-                message_id=message_id,
-                text=text,
-                title=getattr(event.chat, "title", None),
-                chat_type="chat",
-            )
-
-        # === МОДЕРАЦИЯ: работает в ЛЮБОМ чате, где есть бот ===
-        matched = BAD_WORDS_DETECTOR.find(text)
-        if matched:
-            user_name = getattr(sender, "first_name", None)
-            user_surname = getattr(sender, "last_name", None)
-            deleted = await delete_message_safely(event.bot, chat_id, message_id)
-            db.save_moderation_log(
-                chat_id=chat_id,
-                user_id=user_id,
-                user_name=user_name,
-                user_surname=user_surname,
-                text=text,
-                matched_word=matched.word,
-                deleted=deleted,
-            )
-            if deleted:
-                try:
-                    await event.message.answer(
-                        f"❌ Сообщение пользователя {user_name} {user_surname} удалено: содержит запрещённый контент."
-                    )
-                except Exception as e:
-                    logger.error(f"Ошибка отправки уведомления: {e}")
-
-        critical_match = CRITICAL_DETECTOR.find(text)
-        if critical_match:
-            db.save_critical_event(
-                chat_id=chat_id,
-                user_id=user_id,
-                text=text,
-                matched_keyword=critical_match.word,
-            )
 
 
     #Загружаем чаты в базу данных из excel файла
@@ -2222,3 +2157,70 @@ def setup_handlers(dp: Dispatcher):
         else:
             await event.message.answer("Фильтр не сработает.")
 
+    @dp.message_created()
+    async def moderate_message(event: MessageCreated):
+        """
+        Обработчик сообщений для модерации.
+
+        Удаляет сообщения, содержащие запрещённые слова.
+        """
+        body = getattr(event.message, "body", None)
+        text = getattr(body, "text", None)
+        sender = getattr(event.message, "sender", None)
+        chat_id = event.chat.chat_id
+        user_id = getattr(sender, "user_id", None)
+        message_id = getattr(body, "mid", None)
+        event_chat_type = (
+            getattr(event.chat, "type", None)
+            or getattr(getattr(event.message, "recipient", None), "chat_type", None)
+        )
+
+        # === АКТИВНОСТЬ ===
+        # Полученный message_created — источник истины, поэтому устаревшие
+        # have_bot/is_active больше не блокируют статистику.
+        if event_chat_type == "chat":
+            db.record_chat_activity(
+                chat_id=chat_id,
+                user_id=user_id,
+                message_id=message_id,
+                text=text,
+                title=getattr(event.chat, "title", None),
+                chat_type="chat",
+            )
+
+        # Сообщения без текста тоже учитываются как активность.
+        # Модерация и критические слова требуют текста.
+        if not text:
+            return
+
+        # === МОДЕРАЦИЯ: работает в ЛЮБОМ чате, где есть бот ===
+        matched = BAD_WORDS_DETECTOR.find(text)
+        if matched:
+            user_name = getattr(sender, "first_name", None)
+            user_surname = getattr(sender, "last_name", None)
+            deleted = await delete_message_safely(event.bot, chat_id, message_id)
+            db.save_moderation_log(
+                chat_id=chat_id,
+                user_id=user_id,
+                user_name=user_name,
+                user_surname=user_surname,
+                text=text,
+                matched_word=matched.word,
+                deleted=deleted,
+            )
+            if deleted:
+                try:
+                    await event.message.answer(
+                        f"❌ Сообщение пользователя {user_name} {user_surname} удалено: содержит запрещённый контент."
+                    )
+                except Exception as e:
+                    logger.error(f"Ошибка отправки уведомления: {e}")
+
+        critical_match = CRITICAL_DETECTOR.find(text)
+        if critical_match:
+            db.save_critical_event(
+                chat_id=chat_id,
+                user_id=user_id,
+                text=text,
+                matched_keyword=critical_match.word,
+            )
