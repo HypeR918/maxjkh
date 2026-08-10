@@ -1,31 +1,65 @@
 services:
   db:
     image: postgres:16-alpine
+    container_name: maxjkh-db
     restart: unless-stopped
+
     environment:
       POSTGRES_USER: ${DB_USER:-botuser}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-botpass}
       POSTGRES_DB: ${DB_NAME:-botdb}
+
     volumes:
       - pgdata:/var/lib/postgresql/data
+
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-botuser}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-botuser} -d ${DB_NAME:-botdb}"]
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 10s
+
+    networks:
+      - maxjkh-net
+
 
   bot:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: maxjkh-bot
     restart: unless-stopped
-    env_file: .env
+
+    env_file:
+      - .env
+
     environment:
       DB_HOST: db
       DB_PORT: "5432"
+
+      BOT_TRANSPORT: webhook
+      WEBHOOK_HOST: "0.0.0.0"
+      WEBHOOK_PORT: "8080"
+
     depends_on:
       db:
         condition: service_healthy
+
     volumes:
       - ./:/app
+
+    ports:
+      - "127.0.0.1:8080:8080"
+
+    networks:
+      - maxjkh-net
+
+
+networks:
+  maxjkh-net:
+    driver: bridge
+
 
 volumes:
   pgdata:

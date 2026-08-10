@@ -826,10 +826,13 @@ def setup_handlers(dp: Dispatcher):
             builder.row(CallbackButton(text="⏰ Планировщик", payload="menu_scheduler"))
             builder.row(CallbackButton(text="📊 Аналитика", payload="menu_analytics"))
             builder.row(CallbackButton(text="🛡 Модерация", payload="menu_moderation"))
-                builder.row(CallbackButton(text="⚙️ Управление", payload="menu_management"))
+            builder.row(CallbackButton(text="⚙️ Управление", payload="menu_management"))
             builder.row(CallbackButton(text="🔧 Система", payload="menu_system"))
             await callback.message.delete()
-            await callback.message.answer("Панель администратора.\nВыберите раздел:", attachments=[builder.as_markup()])
+            await callback.message.answer(
+		"Панель администратора.\nВыберите раздел:",
+		attachments=[builder.as_markup()]
+	    )
 
         elif callback_data == "chats_and_channels_load":
             await get_all_chats_and_channels(message_event)

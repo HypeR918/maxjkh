@@ -3,6 +3,7 @@ import logging
 import sys
 from config import Config
 from maxapi import Bot, Dispatcher
+from maxapi.enums.update import UpdateType
 from handlers import setup_handlers
 from datetime import datetime
 from db.database import Database
@@ -40,6 +41,15 @@ async def main():
             logger.info("Регистрация MAX webhook: %s", Config.WEBHOOK_URL)
             await bot.subscribe_webhook(
                 url=Config.WEBHOOK_URL,
+                update_types=[
+                    UpdateType.MESSAGE_CREATED,
+                    UpdateType.MESSAGE_CALLBACK,
+                    UpdateType.BOT_STARTED,
+                    UpdateType.BOT_ADDED,
+                    UpdateType.BOT_REMOVED,
+                    UpdateType.USER_ADDED,
+                    UpdateType.USER_REMOVED,
+                ],
                 secret=Config.WEBHOOK_SECRET,
             )
             await dp.handle_webhook(
