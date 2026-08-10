@@ -356,31 +356,124 @@ async def activity_rating_command_with_period(event: MessageCreated, period: str
 
 async def activity_monitor_command(event: MessageCreated):
     rows = db.get_activity_monitoring(quiet_hours=24, stale_hours=72)
+
     if not rows:
         await event.message.answer("Нет данных для мониторинга чатов.")
         return
-    counts = {"online": 0, "quiet": 0, "stale": 0, "never_seen": 0, "bot_missing": 0}
+
+    counts = {
+        "online": 0,
+        "quiet": 0,
+        "stale": 0,
+        "never_seen": 0,
+        "bot_missing": 0,
+    }
+
     for row in rows:
         counts[row["status"]] = counts.get(row["status"], 0) + 1
+
     lines = [
-        "Мониторинг чатов:",
-        f"Всего: {len(rows)}",
+        "📊 Мониторинг чатов",
+        "",
+        f"Всего чатов: {len(rows)}",
         f"🟢 Активны (<24ч): {counts['online']}",
         f"🟡 Тишина 24–72ч: {counts['quiet']}",
         f"🔴 Нет сообщений >72ч: {counts['stale']}",
         f"⚫ Ещё не видели сообщений: {counts['never_seen']}",
         f"⛔ Бот отсутствует: {counts['bot_missing']}",
     ]
-    problematic = [row for row in rows if row["status"] != "online"]
-    if problematic:
-        labels = {"quiet": "🟡", "stale": "🔴", "never_seen": "⚫", "bot_missing": "⛔"}
-        lines.append("\nПервые проблемные чаты:")
-        for row in problematic[:20]:
-            last = row["last_message_at"].strftime("%Y-%m-%d %H:%M") if row["last_message_at"] else "никогда"
+
+    # Активные чаты: самые свежие первыми.
+    online = sorted(
+        (row for row in rows if row["status"] == "online"),
+        key=lambda row: row["last_message_at"] or datetime.min,
+        reverse=True,
+    )
+
+    if online:
+        lines.append("")
+        lines.append("🟢 Активные чаты:")
+
+        for row in online[:20]:
             title = row["title"] or "Без названия"
-            lines.append(f"{labels.get(row['status'], '•')} {title} ({row['chat_id']}) — последнее: {last}")
-    lines.append("\nДля проверки наличия бота и admin-прав используйте «Система → Проверка доступа бота».")
-    await event.message.answer("\n".join(lines))
+            last = (
+                row["last_message_at"].strftime("%d.%m.%Y %H:%M")
+                if row["last_message_at"]
+                else "никогда"
+            )
+            messages_total = row.get("messages_total", 0)
+
+            lines.append(
+                f"• {title} ({row['chat_id']})"
+                f" — последнее: {last}"
+                f" — сообщений: {messages_total}"
+            )
+
+        if len(online) > 20:
+            lines.append(
+                f"… ещё активных чатов: {len(online) - 20}"
+            )
+
+    problematic = [
+        row
+        for row in rows
+        if row["status"] != "online"
+    ]
+
+    if problematic:
+        labels = {
+            "quiet": "🟡",
+            "stale": "🔴",
+            "never_seen": "⚫",
+            "bot_missing": "⛔",
+        }
+
+        lines.append("")
+        lines.append("⚠️ Требуют внимания:")
+
+        for row in problematic[:20]:
+            title = row["title"] or "Без названия"
+            last = (
+                row["last_message_at"].strftime("%d.%m.%Y %H:%M")
+                if row["last_message_at"]
+                else "никогда"
+            )
+
+            lines.append(
+                f"{labels.get(row['status'], '•')} "
+                f"{title} ({row['chat_id']})"
+                f" — последнее: {last}"
+            )
+
+        if len(problematic) > 20:
+            lines.append(
+                f"… ещё проблемных чатов: {len(problematic) - 20}"
+            )
+
+    lines.append("")
+    lines.append(
+        "Проверка бота и admin-прав: "
+        "«Система → Проверка доступа бота»."
+    )
+
+    # Не упираемся в лимит одного сообщения MAX.
+    chunks = []
+    current = []
+
+    for line in lines:
+        candidate = "\n".join(current + [line])
+
+        if len(candidate) > 3500 and current:
+            chunks.append("\n".join(current))
+            current = [line]
+        else:
+            current.append(line)
+
+    if current:
+        chunks.append("\n".join(current))
+
+    for chunk in chunks:
+        await event.message.answer(chunk)
 
 
 async def critical_summary_command_with_period(event: MessageCreated, period: str):
