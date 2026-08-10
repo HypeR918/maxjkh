@@ -719,17 +719,33 @@ class Database:
         text: str | None,
         title: str | None = None,
         chat_type: str | None = "chat",
+        participants_count: int | None = None,
+        chat_link: str | None = None,
     ) -> bool:
-        # A real incoming MAX event is authoritative: stale DB flags must not
-        # prevent activity collection.
+        """
+        Создаёт/обновляет групповой чат и записывает его активность.
+
+        Реальное message_created считается источником истины:
+        если сообщение пришло, бот присутствует в чате.
+        """
         session = self.Session()
+
         try:
-            chat = session.query(Chat).filter_by(chat_id=chat_id).first()
-            if not chat:
+            chat = (
+                session.query(Chat)
+                .filter_by(chat_id=chat_id)
+                .first()
+            )
+
+            created = chat is None
+
+            if chat is None:
                 chat = Chat(
                     chat_id=chat_id,
                     title=title,
-                    chat_type=chat_type,
+                    chat_type=chat_type or "chat",
+                    chat_link=chat_link,
+                    count_of_users=participants_count,
                     have_bot=True,
                     is_active=True,
                     status="active",
@@ -738,24 +754,72 @@ class Database:
             else:
                 if title:
                     chat.title = title
+
                 if chat_type:
                     chat.chat_type = chat_type
+
+                if chat_link:
+                    chat.chat_link = chat_link
+
+                if participants_count is not None:
+                    chat.count_of_users = participants_count
+
                 chat.have_bot = True
                 chat.is_active = True
                 chat.status = "active"
 
-            session.add(ChatActivity(
-                chat_id=chat_id,
-                user_id=user_id,
-                message_id=str(message_id) if message_id else None,
-                text_preview=(text or "")[:500],
-            ))
+            normalized_message_id = (
+                str(message_id)
+                if message_id
+                else None
+            )
+
+            # MAX может повторно доставить webhook.
+            # Не считаем одно и то же сообщение дважды.
+            duplicate = None
+
+            if normalized_message_id:
+                duplicate = (
+                    session.query(ChatActivity.id)
+                    .filter(
+                        ChatActivity.chat_id == chat_id,
+                        ChatActivity.message_id == normalized_message_id,
+                    )
+                    .first()
+                )
+
+            if duplicate is None:
+                session.add(
+                    ChatActivity(
+                        chat_id=chat_id,
+                        user_id=user_id,
+                        message_id=normalized_message_id,
+                        text_preview=(text or "")[:500],
+                    )
+                )
+
             session.commit()
+
+            if created:
+                logging.info(
+                    "Новый чат автоматически добавлен: "
+                    "chat_id=%s title=%r users=%r",
+                    chat_id,
+                    title,
+                    participants_count,
+                )
+
             return True
+
         except Exception as e:
-            logging.error(f"Ошибка сохранения активности чата {chat_id}: {e}")
+            logging.error(
+                "Ошибка сохранения активности чата %s: %s",
+                chat_id,
+                e,
+            )
             session.rollback()
             return False
+
         finally:
             session.close()
 

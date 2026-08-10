@@ -29,6 +29,7 @@ from services.flows import (
     start_broadcast_draft,
 )
 from services.scheduler import parse_schedule_command
+from services.chat_activity import ChatActivityMiddleware, normalize_chat_type
 from handlers.promote_bot import setup_promote_bot_handlers
 
 from datetime import datetime, timedelta
@@ -441,6 +442,8 @@ async def delete_message_safely(bot, chat_id, message_id) -> bool:
 
 # Обработчики событий
 def setup_handlers(dp: Dispatcher):
+    # Сквозной учёт всех message_created до выбора handler.
+    dp.register_outer_middleware(ChatActivityMiddleware(db))
 
     @dp.bot_started()
     async def bot_started(event: BotStarted):
@@ -466,19 +469,73 @@ def setup_handlers(dp: Dispatcher):
     #Обрабатываем события по добавлению бота в чаты и каналы
     @dp.bot_added()
     async def bot_added(event: BotAdded):
-        chat_id = event.chat.chat_id
-        title = event.chat.title
-        chat_type = event.chat.type
-        
-        if chat_type == 'chat':
-            # Если это Чат, то помечаем в БД, что бот добавлен в чат
-            print(f"{chat_id} наименование: {title}")
-            db.add_chat(chat_id, title, chat_type)
+        chat = getattr(event, "chat", None)
+
+        if chat is None:
+            logger.warning("bot_added без объекта chat")
+            return
+
+        chat_id = getattr(chat, "chat_id", None)
+        title = getattr(chat, "title", None)
+        chat_type = normalize_chat_type(
+            getattr(chat, "type", None)
+        )
+        participants_count = getattr(
+            chat,
+            "participants_count",
+            None,
+        )
+
+        if chat_id is None:
+            logger.warning("bot_added без chat_id")
+            return
+
+        if chat_type == "chat":
+            db.add_chat(
+                chat_id=chat_id,
+                title=title,
+                chat_type="chat",
+            )
             db.bot_in_chat(chat_id)
-        elif chat_type == 'channel':
-            #Если это Канал, то добавляем его в БД
-            db.add_channels(chat_id, title, chat_type)
-        
+
+            logger.info(
+                "Бот добавлен в чат: chat_id=%s title=%r",
+                chat_id,
+                title,
+            )
+
+        elif chat_type == "channel":
+            db.add_channels(
+                chat_id=chat_id,
+                title=title,
+                chat_type="channel",
+            )
+
+            logger.info(
+                "Бот добавлен в канал: chat_id=%s title=%r",
+                chat_id,
+                title,
+            )
+
+        else:
+            logger.warning(
+                "Неизвестный тип в bot_added: "
+                "chat_id=%s type=%r",
+                chat_id,
+                chat_type,
+            )
+            return
+
+        if (
+            participants_count is not None
+            and hasattr(db, "users_count_in_chat")
+        ):
+            db.users_count_in_chat(
+                chat_id,
+                participants_count,
+                chat_type,
+            )
+
     #При вводе команды /start запускаем меню
     @dp.message_created(Command('start'))
     async def show_main_menu(event: MessageCreated):
@@ -2170,26 +2227,8 @@ def setup_handlers(dp: Dispatcher):
         chat_id = event.chat.chat_id
         user_id = getattr(sender, "user_id", None)
         message_id = getattr(body, "mid", None)
-        event_chat_type = (
-            getattr(event.chat, "type", None)
-            or getattr(getattr(event.message, "recipient", None), "chat_type", None)
-        )
-
-        # === АКТИВНОСТЬ ===
-        # Полученный message_created — источник истины, поэтому устаревшие
-        # have_bot/is_active больше не блокируют статистику.
-        if event_chat_type == "chat":
-            db.record_chat_activity(
-                chat_id=chat_id,
-                user_id=user_id,
-                message_id=message_id,
-                text=text,
-                title=getattr(event.chat, "title", None),
-                chat_type="chat",
-            )
-
-        # Сообщения без текста тоже учитываются как активность.
-        # Модерация и критические слова требуют текста.
+        # Автообнаружение и активность уже обработаны middleware.
+        # Здесь остаётся только текстовая модерация.
         if not text:
             return
 
