@@ -62,7 +62,7 @@ class BadWordMatch:
 
 
 def _generate_word_forms(word: str) -> set[str]:
-    if not HAS_MORPH or len(word) < 3:
+    if not HAS_MORPH or len(word) < 3 or not word.isalpha():
         return set()
 
     forms = set()
@@ -89,6 +89,7 @@ class BadWordsDetector:
         self.words: set[str] = set()
         self.normalized_words: dict[str, str] = {}
         self.lemma_forms: dict[str, set[str]] = {}
+        self.pattern_words: dict[str, str] = {}
         self.pattern = None
         self.reload(words or set())
 
@@ -121,7 +122,8 @@ class BadWordsDetector:
         if self.pattern:
             match = self.pattern.search(normalized_text)
             if match:
-                return BadWordMatch(word=match.group(0), source="word")
+                variant = match.group(0)
+                return BadWordMatch(word=self.pattern_words.get(variant, variant), source="word")
 
         compact_text = compact(normalized_text)
         for original, normalized_word in sorted(
@@ -162,19 +164,21 @@ class BadWordsDetector:
         return self.find(text) is not None
 
     def _build_pattern(self):
+        self.pattern_words = {}
         if not self.normalized_words:
             return None
 
-        all_variants = set(self.normalized_words.values())
+        for original, normalized in sorted(self.normalized_words.items()):
+            self.pattern_words.setdefault(normalized, original)
         if HAS_MORPH and self.lemma_forms:
-            for forms in self.lemma_forms.values():
+            for original, forms in sorted(self.lemma_forms.items()):
                 for form in forms:
                     normalized = normalize_compact(form)
                     if normalized:
-                        all_variants.add(normalized)
+                        self.pattern_words.setdefault(normalized, original)
 
         alternatives = sorted(
-            {re.escape(word) for word in all_variants if len(word) >= 3},
+            (re.escape(word) for word in self.pattern_words if len(word) >= 3),
             key=len,
             reverse=True,
         )
