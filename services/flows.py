@@ -79,6 +79,7 @@ async def finalize_broadcast_flow(
         if not await require_admin(event):
             return
 
+        await context.clear()
         chat_id = event.chat.chat_id
         user_id = getattr(from_user, "user_id", None)
         user_name = getattr(from_user, "first_name", None) or "None"
@@ -88,9 +89,14 @@ async def finalize_broadcast_flow(
         await event.message.answer("Broadcast started...")
 
         sent_any = False
+        sent_chat_ids = set()
         for target_name, chat_ids in targets:
             if callable(chat_ids):
                 chat_ids = chat_ids()
+
+            chat_ids = list(dict.fromkeys(int(value) for value in chat_ids))
+            chat_ids = [value for value in chat_ids if value not in sent_chat_ids]
+            sent_chat_ids.update(chat_ids)
 
             if not chat_ids:
                 await event.message.answer(f"No recipients found for {target_name}.")

@@ -535,6 +535,9 @@ async def delete_message_safely(bot, chat_id, message_id) -> bool:
 
 # Обработчики событий
 def setup_handlers(dp: Dispatcher):
+    from services.update_guard import UpdateGuardMiddleware
+
+    dp.register_outer_middleware(UpdateGuardMiddleware(db, Config.TOKEN))
     # Сквозной учёт всех message_created до выбора handler.
     dp.register_outer_middleware(ChatActivityMiddleware(db))
 

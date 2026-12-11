@@ -35,14 +35,13 @@ def resolve_scheduled_targets(db, target_type: str, target_filter: dict | None) 
 
 
 async def process_due_scheduled_posts(bot: Bot, db, limit: int = 20) -> int:
-    from services.get_members import is_admin
-
     posts = db.get_due_scheduled_posts(limit=limit)
     processed_count = 0
 
     for post in posts:
         post_id = post["id"]
-        db.update_scheduled_post_status(post_id, "processing")
+        if not db.claim_scheduled_post(post_id):
+            continue
 
         try:
             chat_ids = list(
@@ -59,6 +58,8 @@ async def process_due_scheduled_posts(bot: Bot, db, limit: int = 20) -> int:
                     error="No recipients found",
                 )
                 continue
+
+            from services.get_members import is_admin
 
             report = await broadcast_to_chat_ids(
                 bot=bot,

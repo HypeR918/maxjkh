@@ -8,6 +8,7 @@ from handlers import setup_handlers
 from datetime import datetime
 from db.database import Database
 from services.scheduler import scheduled_posts_worker
+from services.webhook import BackgroundWebhook
 
 
 db = Database()
@@ -57,6 +58,7 @@ async def main():
                 host=Config.WEBHOOK_HOST,
                 port=Config.WEBHOOK_PORT,
                 secret=Config.WEBHOOK_SECRET,
+                webhook_type=BackgroundWebhook,
             )
         else:
             await dp.start_polling(bot)

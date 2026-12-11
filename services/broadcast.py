@@ -57,7 +57,7 @@ async def broadcast_to_chat_ids(
     report = BroadcastReport()
     attachments = attachments or []
 
-    for chat_id in chat_ids:
+    for chat_id in dict.fromkeys(int(value) for value in chat_ids):
         if rights_checker is not None:
             try:
                 has_rights = await rights_checker(bot, chat_id)

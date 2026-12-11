@@ -220,6 +220,13 @@ class PublicationLink(Base):
     created_at = Column(DateTime, default=datetime.now)
 
 
+class ProcessedUpdate(Base):
+    __tablename__ = 'processed_updates'
+
+    event_key = Column(String(64), primary_key=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.now)
+
+
 class Database:
     def __init__(self):
         self.engine = create_engine(
@@ -230,6 +237,28 @@ class Database:
         Base.metadata.create_all(self.engine)
 
         self.Session = sessionmaker(bind=self.engine)
+
+    def claim_update(self, event_key: str) -> bool:
+        # Commit before side effects so retries and other instances cannot repeat them.
+        with self.Session() as session:
+            session.add(ProcessedUpdate(event_key=event_key))
+            try:
+                session.commit()
+                return True
+            except IntegrityError:
+                session.rollback()
+                return False
+
+    def claim_scheduled_post(self, post_id: int) -> bool:
+        with self.Session() as session:
+            updated = (
+                session.query(ScheduledPost)
+                .filter_by(id=post_id, status='pending')
+                .filter(ScheduledPost.publish_at <= datetime.now())
+                .update({ScheduledPost.status: 'processing'}, synchronize_session=False)
+            )
+            session.commit()
+            return updated == 1
 
     def add_chat(self, chat_id, title=None, chat_type=None):
         try:
