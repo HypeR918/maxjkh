@@ -7,8 +7,8 @@ from maxapi.context import MemoryContext
 from maxapi.methods.add_members_chat import AddMembersChat
 from maxapi.types import MessageCallback, MessageCreated
 
-from services.broadcast import BroadcastReport, broadcast_to_chat_ids
-from services.get_members import get_chat_members, is_admin
+from services.broadcast import BroadcastReport, broadcast_to_chat_ids, check_broadcast_rights
+from services.get_members import get_chat_members
 
 
 logger = logging.getLogger(__name__)
@@ -88,7 +88,7 @@ async def finalize_broadcast_flow(
         db.save_message(chat_id, user_id, user_name, user_surname, text_for_send, attachments)
         await event.message.answer("Broadcast started...")
 
-        sent_any = False
+        combined_report = BroadcastReport()
         sent_chat_ids = set()
         for target_name, chat_ids in targets:
             if callable(chat_ids):
@@ -102,20 +102,21 @@ async def finalize_broadcast_flow(
                 await event.message.answer(f"No recipients found for {target_name}.")
                 continue
 
+            await event.message.answer(f"Получателей в группе {target_name}: {len(chat_ids)}")
             report = await broadcast_to_chat_ids(
                 bot=event.bot,
                 chat_ids=chat_ids,
                 text=text_for_send,
                 attachments=attachments,
-                rights_checker=is_admin,
+                rights_checker=check_broadcast_rights,
                 delay_seconds=0.2,
+                actor_id=user_id,
             )
-            sent_any = True
-            await send_broadcast_report(event, report)
-            await event.message.answer(f"Broadcast finished for {target_name}.")
+            combined_report.success.extend(report.success)
+            combined_report.skipped.extend(report.skipped)
+            combined_report.errors.extend(report.errors)
 
-        if not sent_any:
-            await event.message.answer("Broadcast was not sent: no recipients found.")
+        await send_broadcast_report(event, combined_report)
     except Exception:
         logger.exception("Broadcast flow error")
         await event.message.answer("Broadcast failed. Try again later.")

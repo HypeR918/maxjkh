@@ -21,7 +21,7 @@ from services.bad_words import BadWordsDetector, load_bad_words, save_bad_words,
 from services.bot_access import audit_bot_access
 from services.get_members import is_admin, save_chat_members_in_channels
 from services.export_and_send import export_and_send
-from services.broadcast import BroadcastReport, broadcast_to_chat_ids
+from services.broadcast import BroadcastReport, broadcast_to_chat_ids, check_broadcast_rights
 from services.flows import (
     finalize_broadcast_flow,
     save_broadcast_attachments,
@@ -65,13 +65,8 @@ async def _send_broadcast_report(event: MessageCreated, report: BroadcastReport)
             f"❌ Ещё ошибок без подробного вывода: {hidden_errors_count}"
         )
 
-    await event.message.answer(
-        "Итог рассылки:\n"
-        f"✅ Отправлено: {report.success_count}\n"
-        f"⚠️ Пропущено: {report.skipped_count}\n"
-        f"❌ Ошибок: {report.error_count}\n"
-        f"Всего обработано: {report.total_count}"
-    )
+    await event.message.answer(report.summary)
+
 
 logging.basicConfig(
     filename='app.log',
@@ -1397,6 +1392,7 @@ def setup_handlers(dp: Dispatcher):
         text_for_send: str,
         target_description: str,
     ) -> None:
+        chat_ids = list(dict.fromkeys(int(value) for value in chat_ids))
         if not chat_ids:
             await event.message.answer(f"Не найдено активных чатов: {target_description}")
             return
@@ -1409,8 +1405,9 @@ def setup_handlers(dp: Dispatcher):
             chat_ids=chat_ids,
             text=text_for_send,
             attachments=[],
-            rights_checker=is_admin,
+            rights_checker=check_broadcast_rights,
             delay_seconds=0.2,
+            actor_id=getattr(event.from_user, "user_id", None),
         )
         await _send_broadcast_report(event, report)
 

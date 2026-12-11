@@ -5,7 +5,7 @@ from typing import Iterable
 
 from maxapi import Bot
 
-from services.broadcast import broadcast_to_chat_ids
+from services.broadcast import broadcast_to_chat_ids, check_broadcast_rights
 
 
 logger = logging.getLogger(__name__)
@@ -59,30 +59,21 @@ async def process_due_scheduled_posts(bot: Bot, db, limit: int = 20) -> int:
                 )
                 continue
 
-            from services.get_members import is_admin
-
             report = await broadcast_to_chat_ids(
                 bot=bot,
                 chat_ids=chat_ids,
                 text=post["text"] or "",
                 attachments=post["attachments"] or [],
-                rights_checker=is_admin,
+                rights_checker=check_broadcast_rights,
                 delay_seconds=0.2,
+                actor_id=post.get("created_by"),
             )
 
-            if report.error_count:
-                status = "partial" if report.success_count else "failed"
-                db.update_scheduled_post_status(
-                    post_id,
-                    status,
-                    error=(
-                        f"sent={report.success_count}, "
-                        f"skipped={report.skipped_count}, "
-                        f"errors={report.error_count}"
-                    ),
-                )
-            else:
-                db.update_scheduled_post_status(post_id, "sent")
+            db.update_scheduled_post_status(
+                post_id,
+                report.status if report.status != "empty" else "failed",
+                error=None if report.status == "sent" else report.summary,
+            )
 
             processed_count += 1
         except Exception as exc:
